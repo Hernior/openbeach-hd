@@ -53,6 +53,7 @@
 #include "game/ui/renderer_types.h"
 #include "game/ui/cursor_types.h"
 #include "game/world/world_state.h"
+#include "core/config.h"
 #include "core/file_io.h"
 #include "core/log.h"
 #include "core/call_counter.h"
@@ -708,6 +709,7 @@ void GuiManager::Update(float dt)
 }
 GuiManager* GuiManager::Construct()
 {
+    bar_layout::HudScale() = config::Get().hudScale;
     gui::g_counter.Count();
     gui::GameEnv env;
     return gui_manager_frame::Construct(env, this);

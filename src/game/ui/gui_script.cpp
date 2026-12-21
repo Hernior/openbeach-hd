@@ -93,7 +93,7 @@ BoundsResult CalculateBounds(const GuiScript& script, Cursor& cursor, Bounds& ou
         parentBounds = {rect[0], rect[1], rect[2], rect[3]};
     }
     const auto* renderer = game::GetRenderer();
-    const int32_t width = InMainItem(script) ? bar_layout::LayoutWidth(renderer->m_width) : renderer->m_width;
+    const int32_t width = InMainItem(script) ? bar_layout::LayoutWidth(renderer->m_width, renderer->m_height) : renderer->m_width;
     return gui_script::ReadBounds(cursor, out, width, renderer->m_height, parent ? &parentBounds : nullptr);
 }
 

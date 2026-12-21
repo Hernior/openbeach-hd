@@ -759,13 +759,8 @@ void __cdecl ClipBlitRect(int* dst, int* src)
 }
 
 // The bottom bar with its widgets and the message balloon on the surface `target` (0: the back buffer).
-void DrawBar(ui::GuiManager* gui, int target)
+void DrawBarOverlay(ui::GuiManager* gui)
 {
-    const int top = gui->m_renderer->m_height - gui->m_barHeight;
-    if (target == 0)
-        ui::renderer::BlitSurface(gui->m_renderer, 0, top, gui->m_barSurface);
-    else
-        ui::renderer::BlitSurfaceKeyed(gui->m_renderer, 0, top, target, gui->m_barSurface);
     if (gui->m_mainItem) (static_cast<ui::GuiWidget*>(gui->m_mainItem))->DrawOverlay();
     if (gui->m_balloon) {
         int ticker[4] = {
@@ -776,6 +771,16 @@ void DrawBar(ui::GuiManager* gui, int target)
         int full[4] = {0, 0, gui->m_renderer->m_width, gui->m_renderer->m_height};
         ui::renderer::SetViewport(gui->m_renderer, full);
     }
+}
+
+void DrawBar(ui::GuiManager* gui, int target)
+{
+    const int top = gui->m_renderer->m_height - gui->m_barHeight;
+    if (target == 0)
+        ui::renderer::BlitSurface(gui->m_renderer, 0, top, gui->m_barSurface);
+    else
+        ui::renderer::BlitSurfaceKeyed(gui->m_renderer, 0, top, target, gui->m_barSurface);
+    DrawBarOverlay(gui);
 }
 
 // A bar a mod moved: the widgets draw at their layout positions on a screen-sized layer, and the part of the layer that stays on
@@ -795,6 +800,33 @@ void DrawMovedBar(ui::GuiManager* gui)
     ui::renderer::ReleaseSurface(gui->m_renderer, layer);
 }
 
+// Composite the complete logical HUD (including dynamic text) before scaling it to the viewport.
+void DrawScaledBar(ui::GuiManager* gui, const bar_layout::HudGeometry& hud)
+{
+    const auto& state = bar_layout::Current();
+    if (state.hidden) return;
+    auto* renderer = gui->m_renderer;
+    const int layer = ui::renderer::CreateSurface(renderer, hud.nativeWidth, hud.nativeHeight, 0);
+    ui::renderer::SetSurfaceScreenOrigin(renderer, layer, 0, hud.NativeTop());
+    // Both surfaces have the same native dimensions and origin. Keep the base cached surface intact.
+    auto* source = ui::SurfaceAt(*renderer, layer);
+    const auto* base = ui::SurfaceAt(*renderer, gui->m_barSurface);
+    if (!source->m_bits || !base->m_bits || base->m_width < hud.nativeWidth || base->m_height < hud.nativeHeight) {
+        ui::renderer::ReleaseSurface(renderer, layer);
+        return;
+    }
+    for (int y = 0; y < hud.nativeHeight; ++y)
+        std::copy_n(base->m_bits + y * (base->m_pitch / 2), hud.nativeWidth, source->m_bits + y * (source->m_pitch / 2));
+    ui::renderer::SetActiveSurface(renderer, layer);
+    DrawBarOverlay(gui);
+    ui::renderer::SetActiveSurface(renderer, 0);
+    uint16_t* dest = ui::renderer::GetBackBufferBits(renderer);
+    bar_layout::ScalePixels(hud, source->m_bits, source->m_pitch / 2, dest, ui::renderer::GetSurfacePitch(renderer) / 2,
+            renderer->m_greenMask, state.dx, state.dy);
+    ui::renderer::UnlockSurface(renderer);
+    ui::renderer::ReleaseSurface(renderer, layer);
+}
+
 // Everything the GUI draws over the presented world, in direct mode on the back buffer: an optional background capture, the mode's
 // overlay, the HUD bar with its widgets and the message balloon, radar, progress bar, the open dialogs from the last to the first, the
 // software cursor (clipped at the right and bottom edges), credits and tooltip. Mode 6 keeps only the cursor, credits and tooltip.
@@ -812,7 +844,10 @@ void DrawOverlay(ui::GuiManager* gui)
     if (gui->m_modeObject) gui->m_modeObject->DrawScreen();
     if (gui->m_mode != 6) {
         if (gui->m_mode != 2) {
-            if (bar_layout::Overridden())
+            const auto hud = bar_layout::Hud(width, height);
+            if (hud.percent != 100)
+                DrawScaledBar(gui, hud);
+            else if (bar_layout::Overridden())
                 DrawMovedBar(gui);
             else
                 DrawBar(gui, 0);

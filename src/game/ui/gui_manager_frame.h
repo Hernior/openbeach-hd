@@ -251,7 +251,10 @@ template<class Env> void DispatchMouse(Env& env, View* manager, int x, int y, in
     }
 
     int barX = x, barY = y;
-    bar_layout::ToBar(barX, barY);
+    if (bar_layout::HudScale() != 100 && manager->m_renderer)
+        bar_layout::ToBar(barX, barY, bar_layout::Hud(manager->m_renderer->m_width, manager->m_renderer->m_height));
+    else
+        bar_layout::ToBar(barX, barY);
     if (manager->m_mode != kCameraMode && manager->m_mainItem && !taken) taken = env.WidgetMouseLeft(manager->m_mainItem, barX, barY, left);
     if (manager->m_mode != kCameraMode && manager->m_mainItem) env.WidgetMouseRight(manager->m_mainItem, barX, barY, right);
     env.RadarMouse(manager, x, y, left);
@@ -427,7 +430,7 @@ template<class Env> void SizeBar(Env& env, View* manager, ui::Renderer* renderer
     if (manager->m_mode == kNoGuiMode) return;
     const bool wide = static_cast<uint32_t>(renderer->m_width) >= kWideScreenWidth;
     manager->m_barHeight = wide ? 0x5e : 0x4b;
-    env.SetGuiBarHeight(renderer, wide ? 0x58 : 0x46);
+    env.SetGuiBarHeight(renderer, bar_layout::ScaledTrim(renderer->m_width, renderer->m_height, wide ? 0x58 : 0x46));
 }
 
 // GuiManager::SyncBarSurfaces, run by every LoadScript and by SwitchMode: sizes the bottom bar to the screen width; when the
@@ -436,7 +439,8 @@ template<class Env> void SyncBarSurfaces(Env& env, View* manager)
 {
     auto* renderer = static_cast<ui::Renderer*>(manager->m_renderer);
     SizeBar(env, manager, renderer);
-    if (!env.ResizeSurface(renderer, manager->m_barSurface, renderer->m_width, manager->m_barHeight)) return;
+    const auto hud = bar_layout::Hud(renderer->m_width, renderer->m_height);
+    if (!env.ResizeSurface(renderer, manager->m_barSurface, hud.nativeWidth, manager->m_barHeight)) return;
     env.ClearSurface(renderer, manager->m_barSurface);
     env.SetSurfaceScreenOrigin(renderer, manager->m_barSurface, 0, renderer->m_height - manager->m_barHeight);
     for (int surface : {manager->m_cursorSurface, manager->m_radarSurface, manager->m_progressSurface}) {
@@ -728,7 +732,8 @@ template<class Env> bool CreateBarSurfaces(Env& env, View* manager)
 {
     auto* renderer = static_cast<ui::Renderer*>(manager->m_renderer);
     SizeBar(env, manager, renderer);
-    manager->m_barSurface = NewClearedSurface(env, renderer, renderer->m_width, manager->m_barHeight);
+    const auto hud = bar_layout::Hud(renderer->m_width, renderer->m_height);
+    manager->m_barSurface = NewClearedSurface(env, renderer, hud.nativeWidth, manager->m_barHeight);
     env.SetSurfaceScreenOrigin(renderer, manager->m_barSurface, 0, renderer->m_height - manager->m_barHeight);
     manager->m_cursorSurface = NewClearedSurface(env, renderer, kCursorSurfaceSize, kCursorSurfaceSize);
     int width, height;

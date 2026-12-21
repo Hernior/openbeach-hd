@@ -8,7 +8,7 @@ namespace {
 namespace bar = obl::bar_layout;
 
 struct Restore {
-    ~Restore() { bar::Reset(); }
+    ~Restore() { bar::Reset(); bar::HudScale() = 100; }
 };
 
 } // namespace
@@ -95,4 +95,38 @@ OBL_TEST_CASE("bar_layout.gui_script_anchors_follow_bar_width")
     OBL_CHECK(naturalRight.x0 == 692 && naturalRight.x1 == 792 && naturalRight.y0 == 688 && naturalRight.y1 == 712);
     const auto naturalFiller = resolve("BS568, 94, 232, 0)", 1280, 720);
     OBL_CHECK(naturalFiller.x0 == 568 && naturalFiller.x1 == 568 && naturalFiller.y0 == 626 && naturalFiller.y1 == 720);
+}
+
+OBL_TEST_CASE("bar_layout.hud_scale_geometry_and_input")
+{
+    const Restore restore;
+    bar::HudScale() = 0;
+    const auto hud = bar::Hud(1920, 1080);
+    OBL_CHECK(hud.percent == 150 && hud.nativeWidth == 1280 && hud.scaledHeight == 141);
+    OBL_CHECK(bar::Hud(2560, 1440).percent == 200);
+    OBL_CHECK(bar::Hud(800, 600).percent == 100);
+    OBL_CHECK(bar::Hud(1024, 1080).percent == 125);
+    int x = 150, y = hud.Top() + 30;
+    bar::ToBar(x, y, hud);
+    OBL_CHECK(x == 100 && y == hud.NativeTop() + 20);
+    x = 150;
+    y = hud.Top() - 1;
+    bar::ToBar(x, y, hud);
+    OBL_CHECK(x == bar::kNowhere && y == bar::kNowhere);
+    bar::Current().dx = 15;
+    bar::Current().dy = -10;
+    x = 165;
+    y = hud.Top() + 20;
+    bar::ToBar(x, y, hud);
+    OBL_CHECK(x == 100 && y == hud.NativeTop() + 20);
+}
+
+OBL_TEST_CASE("bar_layout.hud_scale_keyed_pixels")
+{
+    const bar::HudGeometry hud{4, 4, 2, 2, 4, 200};
+    const uint16_t source[] = {1, 99, 2, 3};
+    uint16_t dest[16] = {};
+    bar::ScalePixels(hud, source, 2, dest, 4, 99, -1, 0);
+    OBL_CHECK(dest[0] == 1 && dest[1] == 0 && dest[3] == 0);
+    OBL_CHECK(dest[8] == 2 && dest[9] == 3 && dest[10] == 3 && dest[11] == 0);
 }

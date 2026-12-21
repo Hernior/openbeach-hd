@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -41,6 +42,64 @@ inline int LayoutWidth(int screenWidth)
     return w > 0 ? std::min(w, screenWidth) : screenWidth;
 }
 
+// Presentation preference, independent of world zoom and mod ownership.
+inline int& HudScale()
+{
+    static int percent = 100;
+    return percent;
+}
+
+struct HudGeometry {
+    int width, height, nativeWidth, nativeHeight, scaledHeight, percent;
+    int Top() const { return height - scaledHeight; }
+    int NativeTop() const { return height - nativeHeight; }
+    int SourceX(int x) const { return x * nativeWidth / width; }
+    int SourceY(int y) const { return y * nativeHeight / scaledHeight; }
+};
+
+inline HudGeometry Hud(int width, int height)
+{
+    const int nativeHeight = width >= 800 ? 94 : 75;
+    int scale = HudScale();
+    if (scale == 0)
+        scale = height >= 2160 ? 250 : height >= 1440 ? 200 : height >= 1080 ? 150 : height >= 900 ? 125 : 100;
+    // Preserve the wide legacy layout and avoid consuming more than a quarter of the viewport.
+    for (int candidate : {250, 200, 175, 150, 125}) {
+        if (candidate <= scale && width * 100 / candidate >= 800 && (nativeHeight * candidate + 99) / 100 <= height / 4)
+            return {width, height, width * 100 / candidate, nativeHeight, (nativeHeight * candidate + 99) / 100, candidate};
+    }
+    return {width, height, width, nativeHeight, nativeHeight, 100};
+}
+
+inline int LayoutWidth(int width, int height)
+{
+    return LayoutWidth(Hud(width, height).nativeWidth);
+}
+
+inline int ScaledTrim(int width, int height, int trim)
+{
+    return (trim * Hud(width, height).percent + 99) / 100;
+}
+
+// Nearest sampling with the renderer's transparent color key. Pitches are in 16-bit pixels.
+inline void ScalePixels(const HudGeometry& g, const uint16_t* src, int srcPitch, uint16_t* dst, int dstPitch, uint16_t key,
+        int dx, int dy)
+{
+    if (!src || !dst) return;
+    const int64_t left = dx, top = static_cast<int64_t>(g.Top()) + dy;
+    const int x0 = static_cast<int>(std::clamp<int64_t>(left, 0, g.width));
+    const int x1 = static_cast<int>(std::clamp<int64_t>(left + g.width, 0, g.width));
+    const int y0 = static_cast<int>(std::clamp<int64_t>(top, 0, g.height));
+    const int y1 = static_cast<int>(std::clamp<int64_t>(top + g.scaledHeight, 0, g.height));
+    for (int y = y0; y < y1; ++y) {
+        const uint16_t* row = src + g.SourceY(static_cast<int>(y - top)) * srcPitch;
+        for (int x = x0; x < x1; ++x) {
+            const uint16_t pixel = row[g.SourceX(static_cast<int>(x - left))];
+            if (pixel != key) dst[y * dstPitch + x] = pixel;
+        }
+    }
+}
+
 // How far a message balloon follows the ticker strip when a new width moves it: a scrolling one keeps its distance to the
 // edge it entered from, a resting one stays at the left edge.
 inline int BalloonShift(int oldLeft, int oldRight, int newLeft, int newRight, bool scrolling)
@@ -61,6 +120,23 @@ inline void ToBar(int& x, int& y)
     }
     x -= state.dx;
     y -= state.dy;
+}
+
+inline void ToBar(int& x, int& y, const HudGeometry& g)
+{
+    if (g.percent == 100) {
+        ToBar(x, y);
+        return;
+    }
+    const State& state = Current();
+    const int64_t localX = static_cast<int64_t>(x) - state.dx;
+    const int64_t localY = static_cast<int64_t>(y) - state.dy - g.Top();
+    if (state.hidden || localX < 0 || localX >= g.width || localY < 0 || localY >= g.scaledHeight) {
+        x = y = kNowhere;
+        return;
+    }
+    x = g.SourceX(static_cast<int>(localX));
+    y = g.NativeTop() + g.SourceY(static_cast<int>(localY));
 }
 
 // The rows at the bottom of the screen the map leaves to the bar: none once the bar was moved or hidden, so the map shows

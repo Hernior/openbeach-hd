@@ -2,6 +2,7 @@
 #include "gui_widgets_image_bar.h"
 #include "game/ui/sprite_bank.h"
 #include "game/ui/renderer_api.h"
+#include "game/ui/bar_layout.h"
 #include "game/ui/line_draw.h"
 #include "gui_widgets.h"
 #include "game/ui/sprite.h"
@@ -77,8 +78,9 @@ void WriteViewRect(Manager* gui)
     const Rect widget = Bounds(gui->m_radarWidget);
     const auto* renderer = static_cast<ui::Renderer*>(gui->m_renderer);
     const auto* map = ui::GetMapView();
+    const auto hud = bar_layout::Hud(renderer->m_width, renderer->m_height);
     const ViewRect view = CalcViewRect(
-            widget, static_cast<uint32_t>(renderer->m_width), static_cast<uint32_t>(renderer->m_height), map->m_mapWidth, map->m_mapHeight);
+            widget, static_cast<uint32_t>(renderer->m_width), static_cast<uint32_t>(renderer->m_height - (hud.scaledHeight - hud.nativeHeight)), map->m_mapWidth, map->m_mapHeight);
     gui->m_viewX0 = view.x0;
     gui->m_viewY0 = view.y0;
     gui->m_viewX1 = view.x1;
@@ -233,7 +235,9 @@ void SetProgressOrigin(Progress* gui, int y)
 int ProgressY(const Progress* gui)
 {
     const auto* renderer = static_cast<const ui::Renderer*>(gui->m_renderer);
-    return ProgressBarY(static_cast<uint32_t>(renderer->m_width), static_cast<uint32_t>(renderer->m_height));
+    const auto hud = bar_layout::Hud(renderer->m_width, renderer->m_height);
+    return ProgressBarY(static_cast<uint32_t>(renderer->m_width), static_cast<uint32_t>(renderer->m_height))
+            - (hud.scaledHeight - hud.nativeHeight);
 }
 
 void CreateProgressBar(Progress* gui)

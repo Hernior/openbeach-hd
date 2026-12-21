@@ -82,6 +82,15 @@ void Load(const Text16& gameDirectory, bool createDefaults)
     const auto filter = ParsePresentFilter(filterText);
     g_settings.presentFilter = filter.value_or(PresentFilter::Automatic);
     if (!filter) OBL_LOG("config: invalid PresentFilter, using auto");
+    // Scripted reference runs retain their original presentation unless explicitly opted in.
+    std::string hud = ini::ReadString(path, "Display", "HudScale", "auto", 64);
+    if (os::HasEnv("OBL_SCRIPT")) hud = "100";
+    if (const auto value = os::GetEnv("OBL_HUD_SCALE")) hud = *value;
+    g_settings.hudScale = 0;
+    if (hud == "100" || hud == "125" || hud == "150" || hud == "175" || hud == "200" || hud == "250")
+        g_settings.hudScale = std::atoi(hud.c_str());
+    else if (hud != "auto")
+        OBL_LOG("config: invalid HudScale, using auto");
     if (const auto value = os::GetEnv("OBL_WINDOWED")) g_settings.windowed = std::atoi(value->c_str()) != 0;
     if (const auto value = os::GetEnv("OBL_MAXFPS")) g_settings.maxFps = std::atoi(value->c_str());
     if (const auto value = os::GetEnv("OBL_VSYNC")) g_settings.vsync = std::atoi(value->c_str()) != 0;

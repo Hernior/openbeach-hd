@@ -37,6 +37,8 @@ std::string MakeDefaultFile()
                        "Scale=1\r\n"
                        "; display sampling: auto, nearest (crisp pixels), linear (smooth)\r\n"
                        "PresentFilter=auto\r\n"
+                       "; bottom HUD size: auto, 100, 125, 150, 175, 200 or 250 percent\r\n"
+                       "HudScale=auto\r\n"
                        "; frame rate cap, -1 = match the display refresh rate, 0 = no frame cap\r\n"
                        "MaxFps=";
     text += std::to_string(config::kDefaultMaxFps);
