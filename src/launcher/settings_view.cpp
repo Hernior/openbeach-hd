@@ -16,8 +16,8 @@ namespace settings = game::start_settings;
 
 constexpr float kChar = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
 constexpr float kHeaderHeight = 48;
-constexpr float kRowTop = 60;
-constexpr float kRowHeight = 26;
+constexpr float kRowTop = 54;
+constexpr float kRowHeight = 24;
 constexpr float kValueLeft = 236;
 constexpr float kValueRight = 412;
 constexpr float kButtonTop = kRowTop + static_cast<float>(kRowCount) * kRowHeight + 14;
@@ -49,8 +49,8 @@ std::string ScaleName(double scale)
 
 // The settings row of the engine setting it edits (docs/build/settings-window.md).
 constexpr settings::Setting kRowSetting[] = {settings::kSettingCount, settings::Windowed, settings::kSettingCount, settings::Scale,
-        settings::PresentFilter, settings::HudScale, settings::ConfineMouse, settings::MaxFps, settings::VSync, settings::PlayMovie,
-        settings::ShowAtStart};
+        settings::PresentFilter, settings::HudScale, settings::WheelZoom, settings::ZoomFilter, settings::ConfineMouse, settings::MaxFps,
+        settings::VSync, settings::PlayMovie, settings::ShowAtStart};
 
 void SetColor(SDL_Renderer* renderer, Color color)
 {
@@ -148,6 +148,19 @@ RowText Model::Text(int row) const
         const std::string value = v.hudScale == 0 ? t.filterAuto : std::to_string(v.hudScale) + "%";
         return {t.interfaceScale, t.interfaceScaleHint, value, true};
     }
+    case WheelZoom: {
+        const char* value = t.wheelNormal;
+        if (v.wheelZoom == config::WheelZoomMode::Off) value = t.off;
+        if (v.wheelZoom == config::WheelZoomMode::Precise) value = t.wheelPrecise;
+        if (v.wheelZoom == config::WheelZoomMode::Fast) value = t.wheelFast;
+        return {t.wheelZoom, t.wheelZoomHint, value, true};
+    }
+    case ZoomQuality: {
+        const char* value = t.zoomAdaptive;
+        if (v.zoomFilter == zoom_filter::Mode::Nearest) value = t.filterNearest;
+        if (v.zoomFilter == zoom_filter::Mode::Legacy) value = t.zoomLegacy;
+        return {t.zoomQuality, t.zoomQualityHint, value, true};
+    }
     case Mouse: return {t.mouse, t.mouseHint, onOff(v.confineMouse), true};
     case FrameCap:
         if (v.maxFps == config::kMatchDisplayFps) return {t.frameCap, t.frameCapHint, t.matchDisplay, true};
@@ -193,8 +206,8 @@ void Draw(SDL_Renderer* renderer, const Model& model, int focus)
         const RowText text = model.Text(row);
         const SDL_FRect rect = RowRect(row);
         if (row == focus) Fill(renderer, rect, kFocus);
-        Print(renderer, 20, rect.y + 5, text.label, kInk);
-        Print(renderer, 20, rect.y + 16, text.hint, kHint);
+        Print(renderer, 20, rect.y + 3, text.label, kInk);
+        Print(renderer, 20, rect.y + 14, text.hint, kHint);
         const SDL_FRect box = ValueBox(row);
         Fill(renderer, box, kBox);
         Frame(renderer, box, row == focus ? kSea : kBorder);

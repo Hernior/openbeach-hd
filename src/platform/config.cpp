@@ -95,8 +95,12 @@ void Load(const Text16& gameDirectory, bool createDefaults)
     const auto zoomMode = zoom_filter::Parse(zoom);
     g_settings.zoomFilter = zoomMode.value_or(zoom_filter::Mode::Adaptive);
     if (!zoomMode) OBL_LOG("config: invalid ZoomFilter, using adaptive");
-    g_settings.wheelZoom = ReadBool(path, "Display", "WheelZoom", true);
-    if (const auto value = os::GetEnv("OBL_WHEEL_ZOOM")) g_settings.wheelZoom = *value != "0";
+    std::string wheel = ini::ReadString(path, "Display", "WheelZoom", "1", 64);
+    if (const auto value = os::GetEnv("OBL_WHEEL_ZOOM")) wheel = *value;
+    const auto wheelMode = ParseWheelZoomMode(wheel);
+    g_settings.wheelZoomUnits = WheelZoomUnits(wheelMode.value_or(WheelZoomMode::Normal));
+    g_settings.wheelZoom = g_settings.wheelZoomUnits != 0;
+    if (!wheelMode) OBL_LOG("config: invalid WheelZoom, using normal");
     if (const auto value = os::GetEnv("OBL_WINDOWED")) g_settings.windowed = std::atoi(value->c_str()) != 0;
     if (const auto value = os::GetEnv("OBL_MAXFPS")) g_settings.maxFps = std::atoi(value->c_str());
     if (const auto value = os::GetEnv("OBL_VSYNC")) g_settings.vsync = std::atoi(value->c_str()) != 0;

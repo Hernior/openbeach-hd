@@ -190,3 +190,20 @@ OBL_TEST_CASE("settings view: interface scale is independent of window and resol
     const auto box = view::ValueBox(view::InterfaceScale);
     OBL_CHECK_EQ(view::HitTest(box.x + box.w / 2, box.y + box.h / 2), static_cast<int>(view::InterfaceScale));
 }
+
+OBL_TEST_CASE("settings view: camera controls and zoom quality are separate")
+{
+    view::Model model(SixLanguages(0), {1920, 1080});
+    OBL_CHECK_EQ(model.Text(view::WheelZoom).value, std::string("Normal"));
+    model.Change(view::WheelZoom, 1);
+    OBL_CHECK_EQ(model.Text(view::WheelZoom).value, std::string("Precise"));
+    OBL_CHECK_EQ(config::WheelZoomUnits(model.Values().wheelZoom), 240);
+    model.Change(view::WheelZoom, 1);
+    OBL_CHECK_EQ(config::WheelZoomUnits(model.Values().wheelZoom), 60);
+    model.Change(view::WheelZoom, 1);
+    OBL_CHECK_EQ(config::WheelZoomUnits(model.Values().wheelZoom), 0);
+    model.Change(view::ZoomQuality, 1);
+    OBL_CHECK(model.Values().zoomFilter == zoom_filter::Mode::Nearest);
+    OBL_CHECK_EQ(model.Text(view::ZoomQuality).value, std::string("Crisp"));
+    OBL_CHECK_EQ(model.Values().hudScale, 0);
+}

@@ -12,7 +12,7 @@ with defaults and comments when it is missing; the [settings window](settings-wi
 | `[Display] PresentFilter` | auto | `OBL_PRESENT_FILTER` | Display-only filter: `auto` preserves platform defaults, `nearest` keeps hard pixel edges, `linear` smooths the frame at integer and fractional scales (may soften text; on software renderers it may cost more time). Explicit filters bypass the sharp intermediate. |
 | `[Display] HudScale` | auto | `OBL_HUD_SCALE` | independent [HUD, minimap and dialog scaling](hd-hud-scale.md), or 100, 125, 150, 175, 200, 250 percent |
 | `[Display] ZoomFilter` | adaptive | `OBL_ZOOM_FILTER` | 200% world zoom filter: adaptive edge-aware scaling, nearest full pixels, or legacy rendering ([details](hd-hud-scale.md#map-zoom-quality)) |
-| `[Display] WheelZoom` | 1 | `OBL_WHEEL_ZOOM` | zoom the map with the wheel outside GUI panels in normal gameplay; 0 keeps only the existing buttons and hotkeys |
+| `[Display] WheelZoom` | 1 | `OBL_WHEEL_ZOOM` | map wheel sensitivity outside GUI panels: 0 off, 1 normal, 2 precise (two notches per step), 3 fast (half notch per step) |
 | `[Display] MaxFps` | 60 (browser: -1) | `OBL_MAXFPS` | frame cap, `-1` = match the window's display refresh rate, `0` = no software cap (scripted runs: 0) |
 | - | - | `OBL_SPRITE_PREFETCH` | `0` turns off the background decode of sprite animations (`sprites.md`); on by default. The tests use it to compare a run with and without |
 | `[Display] VSync` | 0 | `OBL_VSYNC` | `1` = synchronize presentation with the display refresh (scripted runs: 0) |

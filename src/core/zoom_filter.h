@@ -21,6 +21,15 @@ constexpr std::optional<Mode> Parse(std::string_view value)
     return std::nullopt;
 }
 
+constexpr const char* Name(Mode mode)
+{
+    switch (mode) {
+    case Mode::Nearest: return "nearest";
+    case Mode::Legacy: return "legacy";
+    default: return "adaptive";
+    }
+}
+
 template<bool rgb555> inline uint16_t Average(uint16_t a, uint16_t b)
 {
     constexpr uint16_t mask = rgb555 ? 0x7bde : 0xf7de;

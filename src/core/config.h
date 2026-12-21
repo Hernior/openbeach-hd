@@ -66,6 +66,28 @@ inline std::string HudScaleName(int value)
     return value == 0 ? "auto" : std::to_string(value);
 }
 
+// Wheel sensitivity reuses the existing 0/1 key and adds two explicit modes.
+enum class WheelZoomMode { Off = 0, Normal = 1, Precise = 2, Fast = 3 };
+
+constexpr std::optional<WheelZoomMode> ParseWheelZoomMode(std::string_view value)
+{
+    if (value == "0") return WheelZoomMode::Off;
+    if (value == "1") return WheelZoomMode::Normal;
+    if (value == "2") return WheelZoomMode::Precise;
+    if (value == "3") return WheelZoomMode::Fast;
+    return std::nullopt;
+}
+
+constexpr int WheelZoomUnits(WheelZoomMode mode)
+{
+    switch (mode) {
+    case WheelZoomMode::Off: return 0;
+    case WheelZoomMode::Precise: return 240;
+    case WheelZoomMode::Fast: return 60;
+    default: return 120;
+    }
+}
+
 struct Settings {
     bool windowed = true; // [Display] Windowed
     bool confineMouse = true; // [Display] ConfineMouse
@@ -74,7 +96,8 @@ struct Settings {
     bool vsync = false; // [Display] VSync
     double scale = 1.0; // [Display] Scale (1..4, window size only)
     zoom_filter::Mode zoomFilter = zoom_filter::Mode::Adaptive; // [Display] ZoomFilter: world-only native 2x filter
-    bool wheelZoom = true; // [Display] WheelZoom: zoom the world with the mouse wheel
+    bool wheelZoom = true; // [Display] WheelZoom: 0 off, 1 normal, 2 precise, 3 fast
+    int wheelZoomUnits = 120; // accumulated wheel units per zoom step
     int hudScale = 0; // [Display] HudScale: 0 = automatic, otherwise percentage
     PresentFilter presentFilter = PresentFilter::Automatic; // [Display] PresentFilter
     std::string mods; // [Mods] Active: comma separated mod ids in load order (docs/modding/reference/mods.md); OBL_MODS replaces it

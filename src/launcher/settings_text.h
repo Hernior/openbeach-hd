@@ -27,6 +27,15 @@ struct Texts {
     const char* filterLinear;
     const char* interfaceScale;
     const char* interfaceScaleHint;
+    const char* wheelZoom;
+    const char* wheelZoomHint;
+    const char* wheelNormal;
+    const char* wheelPrecise;
+    const char* wheelFast;
+    const char* zoomQuality;
+    const char* zoomQualityHint;
+    const char* zoomAdaptive;
+    const char* zoomLegacy;
     const char* mouse;
     const char* mouseHint;
     const char* frameCap;

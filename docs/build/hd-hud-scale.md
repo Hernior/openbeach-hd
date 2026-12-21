@@ -15,7 +15,10 @@ its chosen scale. Dialogs, drop-downs, the minimap, the progress panel and the H
 an active mouse drag blocks wheel zoom. Building and scenery placement retain their original wheel rotation. The
 zoom buttons and Page Up/Page Down still zoom around the center.
 
-To opt out, add `WheelZoom=0` to `[Display]` in `openbeach.ini` (default: 1), or set `OBL_WHEEL_ZOOM=0`.
+Select **Wheel zoom** in the launcher: Off, Normal (one notch), Precise (two notches), or Fast (half notch). Smooth wheel
+motion accumulates to a full step rather than jumping on each small event. Wheel travel clears at range limits, when routed
+elsewhere, or on keyboard/button zoom. The three native zoom levels are unchanged. The same modes are `WheelZoom=0`, `1`,
+`2`, `3` under `[Display]`, or `OBL_WHEEL_ZOOM`.
 
 ## Map zoom quality
 
@@ -24,7 +27,7 @@ corner interpolation. It smooths small color transitions and diagonal stair step
 high-contrast straight edges, and the original sprite art. Day/night tones, lighting and heat shimmer are applied
 before scaling. The HUD, cursor, other zoom levels and simulation are not filtered.
 
-Choose `ZoomFilter=nearest` for intact hard pixels, or `ZoomFilter=legacy` to restore the engine's original
-doubled rendering. `OBL_ZOOM_FILTER` overrides the INI; existing scripted image references use legacy
+Choose **Zoom quality** in the launcher or set `ZoomFilter=nearest` for intact hard pixels, or `ZoomFilter=legacy` to restore
+the engine's original doubled rendering. `OBL_ZOOM_FILTER` overrides the INI; existing scripted image references use legacy
 unless explicitly overridden. This is presentation filtering, not generation of missing texture detail.
 The adaptive mode performs additional CPU work on the doubled scene; if frame rate drops at large resolutions, use `nearest`.

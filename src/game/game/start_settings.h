@@ -25,7 +25,9 @@ bool CreateDefaultFile(const std::filesystem::path& path);
 
 // The engine's own settings of openbeach.ini, described the way a mod's are (core/settings_schema.h), so the settings window and
 // the mods screen draw rows from one kind of description. The language is not here: it lives in BeachLife.ini and depends on the pack.
-enum Setting { Windowed, Scale, PresentFilter, HudScale, ConfineMouse, MaxFps, VSync, PlayMovie, ShowAtStart, kSettingCount };
+enum Setting {
+    Windowed, Scale, PresentFilter, HudScale, WheelZoom, ZoomFilter, ConfineMouse, MaxFps, VSync, PlayMovie, ShowAtStart, kSettingCount
+};
 
 // The field of a setting: its id is the ini key, its options the values the window offers, its default what the game uses without
 // a file. No setting of openbeach.ini changes the simulation (docs/build/settings.md).
@@ -42,6 +44,8 @@ struct Values {
     double scale = 1.0;
     config::PresentFilter presentFilter = config::PresentFilter::Automatic;
     int hudScale = 0; // automatic, otherwise percent
+    config::WheelZoomMode wheelZoom = config::WheelZoomMode::Normal;
+    zoom_filter::Mode zoomFilter = zoom_filter::Mode::Adaptive;
     bool confineMouse = true;
     int maxFps = config::kDefaultMaxFps;
     bool vsync = false;

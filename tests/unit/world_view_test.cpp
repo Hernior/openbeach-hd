@@ -351,3 +351,25 @@ OBL_TEST_CASE("world_view.draw_sequences_the_three_lists_and_the_rain")
     DrawObjectOverlays(*f.world, env);
     OBL_CHECK(Is(env, {"surface0", "visible1", "moving1", "render n3", "render n7", "render n5", "moving0", "visible0"}));
 }
+
+OBL_TEST_CASE("world_view.smooth_wheel_accumulates_and_resets")
+{
+    ui::ViewState state;
+    state.m_zoomRequest = 1;
+    OBL_CHECK(!ui::RequestWheelZoom(state, 1, 30, 100, 200));
+    OBL_CHECK_EQ(state.m_zoomWheelRemainder, 30);
+    OBL_CHECK(!ui::RequestWheelZoom(state, 1, -20, 100, 200));
+    OBL_CHECK_EQ(state.m_zoomWheelRemainder, 10);
+    OBL_CHECK(ui::RequestWheelZoom(state, 1, 110, 150, 250));
+    OBL_CHECK_EQ(state.m_zoomRequest, 0);
+    OBL_CHECK_EQ(state.m_zoomAnchorX, 150);
+    OBL_CHECK_EQ(state.m_zoomWheelRemainder, 0);
+    OBL_CHECK(!ui::RequestWheelZoom(state, 0, 100, 100, 200));
+    OBL_CHECK(!ui::RequestWheelZoom(state, 0, -120, 100, 200, 240));
+    OBL_CHECK(ui::RequestWheelZoom(state, 0, -120, 100, 200, 240));
+    OBL_CHECK_EQ(state.m_zoomRequest, 1);
+    ui::RequestCenteredZoom(state, 1);
+    OBL_CHECK_EQ(state.m_zoomWheelRemainder, 0);
+    OBL_CHECK(ui::RequestWheelZoom(state, 1, -60, 100, 200, 60));
+    OBL_CHECK_EQ(state.m_zoomRequest, 2);
+}

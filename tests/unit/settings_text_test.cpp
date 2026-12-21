@@ -50,9 +50,11 @@ OBL_TEST_CASE("settings text: every language fits the layout and the font")
         CheckFits(language, "subtitle", t.subtitle, kSubtitleColumns);
         for (const char* label : {t.language, t.languageHint, t.onlyLanguageHint, t.display, t.switchHint, t.switchHintMac, t.resolution,
                      t.resolutionHint, t.size, t.sizeHint, t.filter, t.filterHint, t.interfaceScale, t.interfaceScaleHint,
+                     t.wheelZoom, t.wheelZoomHint, t.zoomQuality, t.zoomQualityHint,
                      t.mouse, t.mouseHint, t.frameCap, t.frameCapHint, t.vsyncHint, t.movie, t.movieHint, t.show, t.showHint})
             CheckFits(language, "label or hint", label, kLabelColumns);
         for (const char* value : {t.window, t.fullscreen, t.on, t.off, t.unlimited, t.matchDisplay, t.filterAuto, t.filterNearest, t.filterLinear,
+                     t.wheelNormal, t.wheelPrecise, t.wheelFast, t.zoomAdaptive, t.zoomLegacy,
                      words::LanguageName(language)})
             CheckFits(language, "value", value, kValueColumns);
         CheckFits(language, "keys", t.keys, kKeyColumns);
