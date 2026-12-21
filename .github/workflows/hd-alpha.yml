@@ -36,6 +36,7 @@ jobs:
         run: |
           python -m unittest discover -s tools/tests -p test_upscale_sprites.py
           python -m unittest discover -s tools/tests -p test_make_sprite.py
+          python -m unittest discover -s tools/tests -p test_hd_build_key.py
       - name: Generate synthetic comparison
         run: python tools/hd_sprite_demo.py --out build/hd-demo --factor 4
       - uses: actions/upload-artifact@v6
@@ -85,10 +86,52 @@ jobs:
           "archive=openbeach-$version-windows-x64.zip" >> $env:GITHUB_OUTPUT
       - name: Install test image dependency
         run: python -m pip install pillow
-      - name: Build and run L0 reference tests
+      - name: Compute Windows build fingerprint
+        id: fingerprint
+        run: |
+          $fingerprint = python tools/ci/hd_build_key.py
+          if ($LASTEXITCODE -or $fingerprint -notmatch '^[a-f0-9]{64}$') { throw 'Build fingerprint failed' }
+          "key=hd-win-x64-relwithdebinfo-v1-$fingerprint" >> $env:GITHUB_OUTPUT
+      - name: Restore compiled Windows binaries
+        id: build-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            build/x64/bin/RelWithDebInfo/*.exe
+            build/x64/bin/RelWithDebInfo/*.dll
+            build/x64/CMakeCache.txt
+            build/x64/**/CTestTestfile.cmake
+          key: ${{ steps.fingerprint.outputs.key }}
+      - name: Compile Windows binaries on cache miss
+        if: steps.build-cache.outputs.cache-hit != 'true'
+        run: ./tools/ci/windows_release.ps1 -Arch x64 -BuildOnly
+      - name: Save successful compilation before tests
+        if: steps.build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            build/x64/bin/RelWithDebInfo/*.exe
+            build/x64/bin/RelWithDebInfo/*.dll
+            build/x64/CMakeCache.txt
+            build/x64/**/CTestTestfile.cmake
+          key: ${{ steps.fingerprint.outputs.key }}
+      - name: Validate restored build
+        if: steps.build-cache.outputs.cache-hit == 'true'
+        run: |
+          $bin = 'build/x64/bin/RelWithDebInfo'
+          foreach ($name in 'OpenBeach.exe', 'obl_unit_tests.exe', 'obl-convert.exe', 'obl_catalog_sign.exe') {
+              if (-not (Test-Path -LiteralPath (Join-Path $bin $name) -PathType Leaf)) { throw "Cached build missing $name" }
+          }
+          foreach ($file in 'build/x64/CMakeCache.txt', 'build/x64/CTestTestfile.cmake', 'build/x64/tests/unit/CTestTestfile.cmake') {
+              if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Cached build missing $file" }
+          }
+          # A fresh checkout has newer file timestamps even when its compiled inputs are identical.
+          # Only renew timestamps after an exact, content-addressed cache hit.
+          Get-ChildItem -LiteralPath $bin -Filter '*.exe' | ForEach-Object { $_.LastWriteTime = Get-Date }
+      - name: Run L0 reference tests and package current checkout
         env:
           HD_VERSION: ${{ steps.version.outputs.version }}
-        run: ./tools/ci/windows_release.ps1 -Version $env:HD_VERSION -Arch x64 -PortableOnly
+        run: ./tools/ci/windows_release.ps1 -Version $env:HD_VERSION -Arch x64 -PortableOnly -NoBuild
       - name: Run unit tests and targeted HD regressions
         run: |
           ./tools/runtests.ps1 -Pack public -Arch x64 -Config RelWithDebInfo -NoBuild -Verbose -Filter unit, unit_optimized, l0_window_linear_filter, l0_window_nearest_filter, 'l0_mod_hd_*'

@@ -2,7 +2,7 @@
 # conversion, runs the L0 references on that build, lays out the release with tools/ci/release/stage.py, packs it and
 # builds the installer from the same directory (Inno Setup 6, tools/ci/release/installer/openbeach.iss).
 # tools/ci/windows_smoke.ps1 then starts the unpacked archive and the silently installed game.
-#   ./tools/ci/windows_release.ps1 [-Version <v>] [-Arch x64|arm64] [-SkipTests] [-PortableOnly]
+#   ./tools/ci/windows_release.ps1 [-Version <v>] [-Arch x64|arm64] [-SkipTests] [-PortableOnly] [-BuildOnly|-NoBuild]
 # Writes build/dist/openbeach-<version>-windows-<arch>.zip and build/dist/openbeach-<version>-windows-<arch>-installer.exe.
 param(
     [string]$Version = '',
@@ -10,9 +10,14 @@ param(
     # Only for a local packaging check: the release job always runs the references.
     [switch]$SkipTests,
     # Alpha builds package the ZIP without an installer or machine-wide setup.
-    [switch]$PortableOnly
+    [switch]$PortableOnly,
+    # CI saves the successful compile separately, before any game tests can fail.
+    [switch]$BuildOnly,
+    # CI only: reuse an exact content-addressed build; runtests still checks freshness.
+    [switch]$NoBuild
 )
 $ErrorActionPreference = 'Stop'
+if ($BuildOnly -and $NoBuild) { throw 'BuildOnly and NoBuild are mutually exclusive' }
 $repo = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 if (-not $Version) { $Version = (Get-Content (Join-Path $repo 'version.txt') -Raw).Trim() }
 $Version = $Version.TrimStart('v')
@@ -40,10 +45,13 @@ if (-not (Test-Path $cmake)) { throw "CMake not found in Visual Studio installat
 Push-Location $repo
 try {
     # The release has no run/ to refresh; the game's default game dir falls back to userdata/ beside the program.
-    & $cmake --preset $Arch -DOBL_CONVERT_ON_BUILD=OFF
-    if ($LASTEXITCODE) { throw "configure failed ($LASTEXITCODE)" }
-    & $cmake --build --preset "$Arch-release" -- /m
-    if ($LASTEXITCODE) { throw "build failed ($LASTEXITCODE)" }
+    if (-not $NoBuild) {
+        & $cmake --preset $Arch -DOBL_CONVERT_ON_BUILD=OFF
+        if ($LASTEXITCODE) { throw "configure failed ($LASTEXITCODE)" }
+        & $cmake --build --preset "$Arch-release" -- /m
+        if ($LASTEXITCODE) { throw "build failed ($LASTEXITCODE)" }
+    }
+    if ($BuildOnly) { return }
 
     if (-not $SkipTests) {
         # The world hashes are the behaviour contract: the optimized build must reproduce the L0 references (the same set
