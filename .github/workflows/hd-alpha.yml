@@ -91,7 +91,7 @@ jobs:
         run: ./tools/ci/windows_release.ps1 -Version $env:HD_VERSION -Arch x64 -PortableOnly
       - name: Run unit tests and targeted HD regressions
         run: |
-          ./tools/runtests.ps1 -Pack public -Arch x64 -Config RelWithDebInfo -NoBuild -Filter unit, unit_optimized, l0_window_linear_filter, l0_window_nearest_filter, 'l0_mod_hd_*'
+          ./tools/runtests.ps1 -Pack public -Arch x64 -Config RelWithDebInfo -NoBuild -Verbose -Filter unit, unit_optimized, l0_window_linear_filter, l0_window_nearest_filter, 'l0_mod_hd_*'
           if ($LASTEXITCODE) { throw "HD regression tests failed ($LASTEXITCODE)" }
       - name: Verify packaged executable
         env:

@@ -12,15 +12,16 @@ boot-gameplay scenario 1
 await gameplay
 res 800 600
 await frames 30
-window-size 1600 900
+# Fit the Windows CI desktop while still exercising 1.125x scaling and pillarbox bars.
+window-size 960 675
 await frames 10
 sdl-verify
 await sdl-verified >= 1 5000
 expect sdl-sharp 1
 expect sdl-linear 0
-expect sdl-pixels 1080000
+expect sdl-pixels 607500
 expect sdl-mismatches 0
-expect sdl-bar-pixels 360000
+expect sdl-bar-pixels 40500
 expect sdl-bar-mismatches 0
 window-size 800 600
 await frames 10
@@ -30,4 +31,6 @@ expect sdl-sharp 1
 expect sdl-linear 0
 expect sdl-pixels 480000
 expect sdl-mismatches 0
+expect sdl-bar-pixels 0
+expect sdl-bar-mismatches 0
 quit
