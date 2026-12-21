@@ -172,3 +172,21 @@ OBL_TEST_CASE("settings view: resolution offers the monitor and compatible sizes
     OBL_CHECK(!model.Text(view::Size).enabled);
     OBL_CHECK(!view::Model(SixLanguages(0)).Text(view::Resolution).enabled);
 }
+
+OBL_TEST_CASE("settings view: interface scale is independent of window and resolution")
+{
+    view::Model model(SixLanguages(0), {1920, 1080});
+    OBL_CHECK_EQ(model.Text(view::InterfaceScale).value, std::string("Automatic"));
+    model.Change(view::InterfaceScale, -1);
+    OBL_CHECK_EQ(model.Text(view::InterfaceScale).value, std::string("250%"));
+    OBL_CHECK_EQ(model.Values().hudScale, 250);
+    model.Change(view::InterfaceScale, 3);
+    OBL_CHECK_EQ(model.Values().hudScale, 125);
+    model.Change(view::Display, 1);
+    model.Change(view::Resolution, 1);
+    OBL_CHECK(model.Text(view::InterfaceScale).enabled);
+    OBL_CHECK_EQ(model.Values().hudScale, 125);
+    OBL_CHECK_EQ(model.Values().scale, 1.0);
+    const auto box = view::ValueBox(view::InterfaceScale);
+    OBL_CHECK_EQ(view::HitTest(box.x + box.w / 2, box.y + box.h / 2), static_cast<int>(view::InterfaceScale));
+}

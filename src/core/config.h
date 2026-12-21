@@ -48,6 +48,24 @@ constexpr const char* PresentFilterName(PresentFilter filter)
     }
 }
 
+// Keep the launcher and the game on the same accepted UI scale values.
+constexpr std::optional<int> ParseHudScale(std::string_view value)
+{
+    if (value == "auto") return 0;
+    if (value == "100") return 100;
+    if (value == "125") return 125;
+    if (value == "150") return 150;
+    if (value == "175") return 175;
+    if (value == "200") return 200;
+    if (value == "250") return 250;
+    return std::nullopt;
+}
+
+inline std::string HudScaleName(int value)
+{
+    return value == 0 ? "auto" : std::to_string(value);
+}
+
 struct Settings {
     bool windowed = true; // [Display] Windowed
     bool confineMouse = true; // [Display] ConfineMouse

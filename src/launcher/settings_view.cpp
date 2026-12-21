@@ -17,7 +17,7 @@ namespace settings = game::start_settings;
 constexpr float kChar = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
 constexpr float kHeaderHeight = 48;
 constexpr float kRowTop = 60;
-constexpr float kRowHeight = 28;
+constexpr float kRowHeight = 26;
 constexpr float kValueLeft = 236;
 constexpr float kValueRight = 412;
 constexpr float kButtonTop = kRowTop + static_cast<float>(kRowCount) * kRowHeight + 14;
@@ -49,7 +49,8 @@ std::string ScaleName(double scale)
 
 // The settings row of the engine setting it edits (docs/build/settings-window.md).
 constexpr settings::Setting kRowSetting[] = {settings::kSettingCount, settings::Windowed, settings::kSettingCount, settings::Scale,
-        settings::PresentFilter, settings::ConfineMouse, settings::MaxFps, settings::VSync, settings::PlayMovie, settings::ShowAtStart};
+        settings::PresentFilter, settings::HudScale, settings::ConfineMouse, settings::MaxFps, settings::VSync, settings::PlayMovie,
+        settings::ShowAtStart};
 
 void SetColor(SDL_Renderer* renderer, Color color)
 {
@@ -142,6 +143,10 @@ RowText Model::Text(int row) const
         if (v.presentFilter == config::PresentFilter::Nearest) value = t.filterNearest;
         if (v.presentFilter == config::PresentFilter::Linear) value = t.filterLinear;
         return {t.filter, t.filterHint, value, true};
+    }
+    case InterfaceScale: {
+        const std::string value = v.hudScale == 0 ? t.filterAuto : std::to_string(v.hudScale) + "%";
+        return {t.interfaceScale, t.interfaceScaleHint, value, true};
     }
     case Mouse: return {t.mouse, t.mouseHint, onOff(v.confineMouse), true};
     case FrameCap:

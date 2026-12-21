@@ -63,6 +63,7 @@ OBL_TEST_CASE("start settings: a fresh game directory gives the defaults and the
     OBL_CHECK_EQ(values.maxFps, config::kDefaultMaxFps); // 60 on the desktop, match display in the browser build
     OBL_CHECK(values.scale == 1.0);
     OBL_CHECK(values.presentFilter == config::PresentFilter::Automatic);
+    OBL_CHECK_EQ(values.hudScale, 0);
     // Reading writes nothing.
     OBL_CHECK(!fs::exists(dir.path / settings::kFileName));
     OBL_CHECK(!fs::exists(dir.path / "BeachLife.ini"));
@@ -87,6 +88,7 @@ OBL_TEST_CASE("start settings: a change creates the commented openbeach.ini and 
     after.windowed = false;
     after.scale = 2.5;
     after.presentFilter = config::PresentFilter::Linear;
+    after.hudScale = 175;
     after.maxFps = config::kMatchDisplayFps;
     after.vsync = true;
     after.showAtStart = false;
@@ -97,6 +99,7 @@ OBL_TEST_CASE("start settings: a change creates the commented openbeach.ini and 
     OBL_CHECK(text.find("Windowed=0\r\n") != std::string::npos);
     OBL_CHECK(text.find("Scale=2.5\r\n") != std::string::npos);
     OBL_CHECK(text.find("PresentFilter=linear\r\n") != std::string::npos);
+    OBL_CHECK(text.find("HudScale=175\r\n") != std::string::npos);
     OBL_CHECK(text.find("MaxFps=-1\r\n") != std::string::npos);
     OBL_CHECK(text.find("VSync=1\r\n") != std::string::npos);
     OBL_CHECK(text.find("ShowSettings=0\r\n") != std::string::npos);
@@ -195,4 +198,25 @@ OBL_TEST_CASE("start settings: automatic resolution follows the monitor and manu
     OBL_CHECK(!settings::SaveResolution(dir.path, "3840x2160", {1920, 1080}));
     OBL_CHECK(settings::SaveResolution(dir.path, "auto", {}));
     OBL_CHECK_EQ(settings::Load(dir.path, pack).resolution, std::string("1280x720"));
+}
+
+OBL_TEST_CASE("start settings: invalid UI scale falls back without changing the file")
+{
+    test::TempPath dir("obl-start-settings");
+    const fs::path pack = MakePack(dir.path, "en", {"en"});
+    const fs::path file = dir.path / settings::kFileName;
+    WriteFile(file, "[Display]\r\nHudScale=999\r\nScale=2\r\n");
+    const auto before = settings::Load(dir.path, pack);
+    OBL_CHECK_EQ(before.hudScale, 0);
+    auto after = before;
+    settings::Set(after, settings::HudScale, "125");
+    OBL_CHECK_EQ(after.hudScale, 125);
+    settings::Set(after, settings::HudScale, "invalid");
+    OBL_CHECK_EQ(after.hudScale, 125);
+    OBL_REQUIRE(settings::Save(dir.path, before, after));
+    OBL_CHECK_EQ(settings::Load(dir.path, pack).hudScale, 125);
+    OBL_CHECK_EQ(ini::ReadInt(file, "Display", "Scale", 0), 2);
+    settings::Set(after, settings::HudScale, "auto");
+    OBL_REQUIRE(settings::Save(dir.path, settings::Load(dir.path, pack), after));
+    OBL_CHECK_EQ(settings::Load(dir.path, pack).hudScale, 0);
 }

@@ -57,12 +57,18 @@ struct HudGeometry {
     int SourceY(int y) const { return y * nativeHeight / scaledHeight; }
 };
 
+// The preferred UI scale is shared, but each component fits itself to the viewport.
+inline int PreferredScale(int height)
+{
+    const int scale = HudScale();
+    if (scale != 0) return scale;
+    return height >= 2160 ? 250 : height >= 1440 ? 200 : height >= 1080 ? 150 : height >= 900 ? 125 : 100;
+}
+
 inline HudGeometry Hud(int width, int height)
 {
     const int nativeHeight = width >= 800 ? 94 : 75;
-    int scale = HudScale();
-    if (scale == 0)
-        scale = height >= 2160 ? 250 : height >= 1440 ? 200 : height >= 1080 ? 150 : height >= 900 ? 125 : 100;
+    const int scale = PreferredScale(height);
     // Preserve the wide legacy layout and avoid consuming more than a quarter of the viewport.
     for (int candidate : {250, 200, 175, 150, 125}) {
         if (candidate <= scale && width * 100 / candidate >= 800 && (nativeHeight * candidate + 99) / 100 <= height / 4)

@@ -25,6 +25,8 @@ struct Texts {
     const char* filterAuto;
     const char* filterNearest;
     const char* filterLinear;
+    const char* interfaceScale;
+    const char* interfaceScaleHint;
     const char* mouse;
     const char* mouseHint;
     const char* frameCap;

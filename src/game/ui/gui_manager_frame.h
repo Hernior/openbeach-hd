@@ -228,16 +228,15 @@ template<class Env> void UpdateProgressBarMouse(Env& env, View* manager, int x, 
 // These are also used by the compositor, so the mouse sees exactly the enlarged artwork.
 inline bar_layout::PanelGeometry DialogGeometry(const ui::Renderer& renderer, const Dialog& dialog)
 {
-    const auto hud = bar_layout::Hud(renderer.m_width, renderer.m_height);
-    return bar_layout::Panel({dialog.m_x0, dialog.m_y0, dialog.m_x1, dialog.m_y1}, renderer.m_width, renderer.m_height, hud.percent, true);
+    return bar_layout::Panel({dialog.m_x0, dialog.m_y0, dialog.m_x1, dialog.m_y1}, renderer.m_width, renderer.m_height,
+            bar_layout::PreferredScale(renderer.m_height), true);
 }
 
 inline bar_layout::PanelGeometry RadarGeometry(const View& manager)
 {
     const auto& renderer = *manager.m_renderer;
-    const auto hud = bar_layout::Hud(renderer.m_width, renderer.m_height);
     return bar_layout::Panel({manager.m_panelX0, manager.m_panelY0, manager.m_panelX1, manager.m_panelY1},
-            renderer.m_width, renderer.m_height, hud.percent, false);
+            renderer.m_width, renderer.m_height, bar_layout::PreferredScale(renderer.m_height), false);
 }
 
 inline bool Contains(const bar_layout::PanelRect& rect, int x, int y)

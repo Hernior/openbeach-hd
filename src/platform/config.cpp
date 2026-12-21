@@ -86,11 +86,9 @@ void Load(const Text16& gameDirectory, bool createDefaults)
     std::string hud = ini::ReadString(path, "Display", "HudScale", "auto", 64);
     if (os::HasEnv("OBL_SCRIPT")) hud = "100";
     if (const auto value = os::GetEnv("OBL_HUD_SCALE")) hud = *value;
-    g_settings.hudScale = 0;
-    if (hud == "100" || hud == "125" || hud == "150" || hud == "175" || hud == "200" || hud == "250")
-        g_settings.hudScale = std::atoi(hud.c_str());
-    else if (hud != "auto")
-        OBL_LOG("config: invalid HudScale, using auto");
+    const auto hudScale = ParseHudScale(hud);
+    g_settings.hudScale = hudScale.value_or(0);
+    if (!hudScale) OBL_LOG("config: invalid HudScale, using auto");
     std::string zoom = ini::ReadString(path, "Display", "ZoomFilter", "adaptive", 64);
     if (os::HasEnv("OBL_SCRIPT")) zoom = "legacy"; // keep existing image-reference runs stable
     if (const auto value = os::GetEnv("OBL_ZOOM_FILTER")) zoom = *value;

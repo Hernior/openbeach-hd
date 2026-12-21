@@ -38,7 +38,7 @@ std::string MakeDefaultFile()
                        "Scale=1\r\n"
                        "; display sampling: auto, nearest (crisp pixels), linear (smooth)\r\n"
                        "PresentFilter=auto\r\n"
-                       "; bottom HUD size: auto, 100, 125, 150, 175, 200 or 250 percent\r\n"
+                       "; interface size: auto, 100, 125, 150, 175, 200 or 250 percent\r\n"
                        "HudScale=auto\r\n"
                        "; 1 = map zoom with the mouse wheel, 0 = use the buttons and hotkeys only\r\n"
                        "WheelZoom=1\r\n"
@@ -139,6 +139,11 @@ const std::vector<EngineSetting>& EngineSettings()
             {Choice("Scale", {{"1", "1x"}, {"1.5", "1.5x"}, {"2", "2x"}, {"2.5", "2.5x"}, {"3", "3x"}, {"3.5", "3.5x"}, {"4", "4x"}}, "1"),
                     "Display"},
             {Choice("PresentFilter", {{"auto", "Automatic"}, {"nearest", "Crisp"}, {"linear", "Smooth"}}, "auto"), "Display"},
+            {Choice("HudScale",
+                     {{"auto", "Automatic"}, {"100", "100%"}, {"125", "125%"}, {"150", "150%"}, {"175", "175%"}, {"200", "200%"},
+                             {"250", "250%"}},
+                     "auto"),
+                    "Display"},
             {Toggle("ConfineMouse", true), "Display"},
             {Choice("MaxFps",
                      {{std::to_string(config::kMatchDisplayFps), "match display"}, {"30", "30 fps"}, {"60", "60 fps"}, {"75", "75 fps"},
@@ -176,6 +181,7 @@ std::string Get(const Values& v, Setting setting)
     case Windowed: return v.windowed ? "1" : "0";
     case Scale: return Number(v.scale);
     case PresentFilter: return config::PresentFilterName(v.presentFilter);
+    case HudScale: return config::HudScaleName(v.hudScale);
     case ConfineMouse: return v.confineMouse ? "1" : "0";
     case MaxFps: return std::to_string(v.maxFps);
     case VSync: return v.vsync ? "1" : "0";
@@ -194,6 +200,7 @@ void Set(Values& v, Setting setting, std::string_view canonical)
     case Windowed: v.windowed = on; break;
     case Scale: v.scale = std::atof(text.c_str()); break;
     case PresentFilter: v.presentFilter = config::ParsePresentFilter(text).value_or(v.presentFilter); break;
+    case HudScale: v.hudScale = config::ParseHudScale(text).value_or(v.hudScale); break;
     case ConfineMouse: v.confineMouse = on; break;
     case MaxFps: v.maxFps = std::atoi(text.c_str()); break;
     case VSync: v.vsync = on; break;
@@ -227,6 +234,7 @@ Values Load(const fs::path& gameDir, const fs::path& pack)
     }
     const auto filter = config::ParsePresentFilter(ini::ReadString(file, "Display", "PresentFilter", "auto", 64));
     values.presentFilter = filter.value_or(config::PresentFilter::Automatic);
+    values.hudScale = config::ParseHudScale(ini::ReadString(file, "Display", "HudScale", "auto", 64)).value_or(0);
     values.maxFps = ini::ReadInt(file, "Display", "MaxFps", values.maxFps);
     values.vsync = ReadBool(file, "Display", "VSync", values.vsync);
     values.playMovie = ReadBool(file, "Intro", "PlayMovie", values.playMovie);
@@ -252,14 +260,15 @@ bool Save(const fs::path& gameDir, const Values& before, const Values& after)
     };
     const auto flag = [](bool value) { return std::string(value ? "1" : "0"); };
     if (after.windowed != before.windowed || after.scale != before.scale || after.presentFilter != before.presentFilter ||
-            after.confineMouse != before.confineMouse || after.maxFps != before.maxFps || after.vsync != before.vsync ||
-            after.playMovie != before.playMovie || after.showAtStart != before.showAtStart)
+            after.hudScale != before.hudScale || after.confineMouse != before.confineMouse || after.maxFps != before.maxFps ||
+            after.vsync != before.vsync || after.playMovie != before.playMovie || after.showAtStart != before.showAtStart)
         written &= CreateDefaultFile(file);
     if (after.windowed != before.windowed) put(file, "Display", "Windowed", flag(after.windowed));
     if (after.confineMouse != before.confineMouse) put(file, "Display", "ConfineMouse", flag(after.confineMouse));
     if (after.scale != before.scale) put(file, "Display", "Scale", Number(after.scale));
     if (after.presentFilter != before.presentFilter)
         put(file, "Display", "PresentFilter", config::PresentFilterName(after.presentFilter));
+    if (after.hudScale != before.hudScale) put(file, "Display", "HudScale", config::HudScaleName(after.hudScale));
     if (after.maxFps != before.maxFps) put(file, "Display", "MaxFps", std::to_string(after.maxFps));
     if (after.vsync != before.vsync) put(file, "Display", "VSync", flag(after.vsync));
     if (after.playMovie != before.playMovie) put(file, "Intro", "PlayMovie", flag(after.playMovie));

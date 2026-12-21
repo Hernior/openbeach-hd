@@ -160,3 +160,19 @@ OBL_TEST_CASE("bar_layout.panel_scaling_clips_overlay_and_preserves_key")
     OBL_CHECK(dst[0] == 11 && dst[1] == 11 && dst[2] == 0);
     OBL_CHECK(dst[8] == 13 && dst[10] == 14 && dst[15] == 0);
 }
+
+OBL_TEST_CASE("bar_layout.panels_fit_independently_of_the_bottom_bar")
+{
+    const Restore restore;
+    bar::HudScale() = 250;
+    OBL_CHECK_EQ(bar::Hud(1920, 1080).percent, 200);
+    OBL_CHECK_EQ(bar::PreferredScale(1080), 250);
+    const auto dialog = bar::Panel({800, 400, 1120, 600}, 1920, 1080, bar::PreferredScale(1080), true);
+    OBL_CHECK_EQ(dialog.percent, 250);
+    OBL_CHECK_EQ(dialog.NativeX(dialog.ScreenX(900)), 900);
+    const auto large = bar::Panel({0, 0, 1600, 1000}, 1920, 1080, bar::PreferredScale(1080), true);
+    OBL_CHECK_EQ(large.percent, 108);
+    bar::HudScale() = 0;
+    OBL_CHECK_EQ(bar::PreferredScale(1080), 150);
+    OBL_CHECK_EQ(bar::PreferredScale(2160), 250);
+}
