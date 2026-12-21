@@ -77,6 +77,11 @@ void Load(const Text16& gameDirectory, bool createDefaults)
     const Text16 scaleValue(scaleWide.begin(), scaleWide.end());
     g_settings.scale = 1.0;
     if (!ui::ParseScale(scaleValue.c_str(), &g_settings.scale)) OBL_LOG("config: invalid Scale, using 1");
+    std::string filterText = ini::ReadString(path, "Display", "PresentFilter", "auto", 64);
+    if (const auto value = os::GetEnv("OBL_PRESENT_FILTER")) filterText = *value;
+    const auto filter = ParsePresentFilter(filterText);
+    g_settings.presentFilter = filter.value_or(PresentFilter::Automatic);
+    if (!filter) OBL_LOG("config: invalid PresentFilter, using auto");
     if (const auto value = os::GetEnv("OBL_WINDOWED")) g_settings.windowed = std::atoi(value->c_str()) != 0;
     if (const auto value = os::GetEnv("OBL_MAXFPS")) g_settings.maxFps = std::atoi(value->c_str());
     if (const auto value = os::GetEnv("OBL_VSYNC")) g_settings.vsync = std::atoi(value->c_str()) != 0;

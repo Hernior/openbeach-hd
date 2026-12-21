@@ -18,6 +18,11 @@ struct Texts {
     const char* switchHintMac; // Option+Return
     const char* size;
     const char* sizeHint;
+    const char* filter;
+    const char* filterHint;
+    const char* filterAuto;
+    const char* filterNearest;
+    const char* filterLinear;
     const char* mouse;
     const char* mouseHint;
     const char* frameCap;

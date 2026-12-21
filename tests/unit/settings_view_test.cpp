@@ -59,6 +59,25 @@ OBL_TEST_CASE("settings view: the window speaks the language selected in it")
     OBL_CHECK_EQ(model.Text(view::FrameCap).value, cap);
 }
 
+OBL_TEST_CASE("settings view: the graphics filter can be selected in windowed and fullscreen modes")
+{
+    view::Model model(SixLanguages(0));
+    OBL_CHECK_EQ(model.Text(view::Filter).value, std::string("Automatic"));
+    model.Change(view::Filter, 1);
+    OBL_CHECK(model.Values().presentFilter == config::PresentFilter::Nearest);
+    OBL_CHECK_EQ(model.Text(view::Filter).value, std::string("Crisp"));
+    model.Change(view::Display, 1);
+    OBL_CHECK(!model.Values().windowed);
+    OBL_CHECK(model.Text(view::Filter).enabled);
+    model.Change(view::Filter, 1);
+    OBL_CHECK(model.Values().presentFilter == config::PresentFilter::Linear);
+    OBL_CHECK_EQ(model.Text(view::Filter).value, std::string("Smooth"));
+    model.Change(view::Filter, 1);
+    OBL_CHECK(model.Values().presentFilter == config::PresentFilter::Automatic);
+    const SDL_FRect box = view::ValueBox(view::Filter);
+    OBL_CHECK(view::HitTest(box.x + box.w / 2, box.y + box.h / 2) == view::Filter);
+}
+
 OBL_TEST_CASE("settings view: display pacing can be selected")
 {
     // From the 60 FPS option in either build: match display sits two steps before it, unlimited one after that.

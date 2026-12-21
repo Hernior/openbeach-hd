@@ -71,7 +71,7 @@ int g_probeX = -1, g_probeY = -1; // the output pixel the next verification repo
 // SDL's software renderer scales with linear filtering on the CPU: at 1.5x that pass costs several times the frame, so it
 // keeps the direct nearest path. OBL_SHARP_SCALE=1 forces the sharp path there (tests); 0 turns it off everywhere.
 bool g_sharpAllowed;
-enum class PresentFilter { Automatic, Nearest, Linear };
+using config::PresentFilter;
 PresentFilter g_filter = PresentFilter::Automatic;
 bool g_textureLinear;
 SDL_PixelFormat g_sourceFormat = SDL_PIXELFORMAT_UNKNOWN;
@@ -227,15 +227,7 @@ bool Attach()
     const bool software = std::strcmp(SDL_GetRendererName(g_renderer), SDL_SOFTWARE_RENDERER) == 0;
     g_sharpAllowed = sharp ? std::strcmp(sharp, "0") != 0 : !software;
     // The explicit filter overrides automatic sharp scaling; only presentation is affected.
-    g_filter = PresentFilter::Automatic;
-    if (const char* filter = std::getenv("OBL_PRESENT_FILTER")) {
-        if (std::strcmp(filter, "linear") == 0)
-            g_filter = PresentFilter::Linear;
-        else if (std::strcmp(filter, "nearest") == 0)
-            g_filter = PresentFilter::Nearest;
-        else if (std::strcmp(filter, "auto") != 0)
-            OBL_LOG("sdl presenter: unknown OBL_PRESENT_FILTER '%s', using auto", filter);
-    }
+    g_filter = config::Get().presentFilter;
     g_attached = true;
     g_stats.active = true;
     OBL_LOG("sdl presenter: SDL %d.%d.%d, renderer '%s' on the game window", SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_MICRO_VERSION,

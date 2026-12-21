@@ -48,7 +48,8 @@ std::string ScaleName(double scale)
 }
 
 // The settings row of the engine setting it edits (docs/build/settings-window.md).
-constexpr settings::Setting kRowSetting[] = {settings::kSettingCount, settings::Windowed, settings::Scale, settings::ConfineMouse,
+constexpr settings::Setting kRowSetting[] = {settings::kSettingCount, settings::Windowed, settings::Scale, settings::PresentFilter,
+        settings::ConfineMouse,
         settings::MaxFps, settings::VSync, settings::PlayMovie, settings::ShowAtStart};
 
 void SetColor(SDL_Renderer* renderer, Color color)
@@ -127,6 +128,12 @@ RowText Model::Text(int row) const
     case Display: return {t.display, t.switchHint, v.windowed ? t.window : t.fullscreen, true};
 #endif
     case Size: return {t.size, t.sizeHint, ScaleName(v.scale), v.windowed};
+    case Filter: {
+        const char* value = t.filterAuto;
+        if (v.presentFilter == config::PresentFilter::Nearest) value = t.filterNearest;
+        if (v.presentFilter == config::PresentFilter::Linear) value = t.filterLinear;
+        return {t.filter, t.filterHint, value, true};
+    }
     case Mouse: return {t.mouse, t.mouseHint, onOff(v.confineMouse), true};
     case FrameCap:
         if (v.maxFps == config::kMatchDisplayFps) return {t.frameCap, t.frameCapHint, t.matchDisplay, true};

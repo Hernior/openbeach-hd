@@ -11,6 +11,7 @@ writes). Unit tests: `start_settings_test.cpp`, `settings_text_test.cpp`, `setti
 | Language | `BeachLife.ini` `[Language] Language` | only the languages whose table the selected pack has; shows the game's own fallback when the requested one is missing |
 | Display | `openbeach.ini` `[Display] Windowed` | window or borderless fullscreen; Alt+Enter still switches in the game |
 | Window size | `[Display] Scale` | 1x to 4x in steps of 0.5; off while Display is fullscreen |
+| Graphics filter | `[Display] PresentFilter` | Automatic, Crisp (nearest), or Smooth (linear); applies in windowed and fullscreen modes |
 | Keep mouse in window | `[Display] ConfineMouse` | |
 | Frame rate cap | `[Display] MaxFps` | match the display, choose a fixed cap from 30 to 240 FPS, or turn the cap off |
 | VSync | `[Display] VSync` | synchronize presentation with the display refresh |
@@ -46,7 +47,7 @@ by its own name (Deutsch, Polski, ...). A copy without a text table speaks Engli
 SDL's renderer and its built-in 8x8 font (`SDL_RenderDebugText`), no extra library. It draws ASCII only (its Latin-1
 glyphs stop before the accented letters), so the texts go without accents, umlauts (ae, oe, ue, ss) and Polish diacritics.
 `settings_text_test.cpp` checks that every text is drawable and fits its place.
-The layout is 432x344 units. The window shows it at one and a half times the desktop scale in steps of 0.5 (1.5x at
+The layout is 432x372 units. The window shows it at one and a half times the desktop scale in steps of 0.5 (1.5x at
 100 %, 3x at 200 %), smaller if it would not fit in nine tenths of the screen, letterboxed when the system resizes it. The
 layout is drawn at the next whole multiple into a texture, where the 8x8 font stays crisp, and that texture is scaled down
 with linear filtering: a pixel font scaled by 1.5 directly gets uneven strokes.

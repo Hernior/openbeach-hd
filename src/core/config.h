@@ -1,7 +1,9 @@
 #pragma once
 
 #include "core/char16.h"
+#include <optional>
 #include <string>
+#include <string_view>
 
 namespace obl::config {
 
@@ -25,6 +27,26 @@ constexpr int DefaultMaxFps(bool browserBuild)
 
 inline constexpr int kDefaultMaxFps = DefaultMaxFps(kBrowserBuild);
 
+enum class PresentFilter { Automatic, Nearest, Linear };
+
+// The persisted values and environment override share a single vocabulary.
+constexpr std::optional<PresentFilter> ParsePresentFilter(std::string_view value)
+{
+    if (value == "auto") return PresentFilter::Automatic;
+    if (value == "nearest") return PresentFilter::Nearest;
+    if (value == "linear") return PresentFilter::Linear;
+    return std::nullopt;
+}
+
+constexpr const char* PresentFilterName(PresentFilter filter)
+{
+    switch (filter) {
+    case PresentFilter::Nearest: return "nearest";
+    case PresentFilter::Linear: return "linear";
+    default: return "auto";
+    }
+}
+
 struct Settings {
     bool windowed = true; // [Display] Windowed
     bool confineMouse = true; // [Display] ConfineMouse
@@ -32,6 +54,7 @@ struct Settings {
     int maxFps = kDefaultMaxFps; // [Display] MaxFps (0 = unlimited, -1 = match display)
     bool vsync = false; // [Display] VSync
     double scale = 1.0; // [Display] Scale (1..4, window size only)
+    PresentFilter presentFilter = PresentFilter::Automatic; // [Display] PresentFilter
     std::string mods; // [Mods] Active: comma separated mod ids in load order (docs/modding/reference/mods.md); OBL_MODS replaces it
     bool modDev = false; // [Mods] Dev: reload edited mods in a windowed game
     bool profile = false; // [Debug] Profile

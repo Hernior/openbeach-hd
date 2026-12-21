@@ -62,6 +62,7 @@ OBL_TEST_CASE("start settings: a fresh game directory gives the defaults and the
     OBL_CHECK(values.showAtStart);
     OBL_CHECK_EQ(values.maxFps, config::kDefaultMaxFps); // 60 on the desktop, match display in the browser build
     OBL_CHECK(values.scale == 1.0);
+    OBL_CHECK(values.presentFilter == config::PresentFilter::Automatic);
     // Reading writes nothing.
     OBL_CHECK(!fs::exists(dir.path / settings::kFileName));
     OBL_CHECK(!fs::exists(dir.path / "BeachLife.ini"));
@@ -85,6 +86,7 @@ OBL_TEST_CASE("start settings: a change creates the commented openbeach.ini and 
     settings::Values after = before;
     after.windowed = false;
     after.scale = 2.5;
+    after.presentFilter = config::PresentFilter::Linear;
     after.maxFps = config::kMatchDisplayFps;
     after.vsync = true;
     after.showAtStart = false;
@@ -94,6 +96,7 @@ OBL_TEST_CASE("start settings: a change creates the commented openbeach.ini and 
     OBL_CHECK(text.find("; Alt+Enter switches between the two") != std::string::npos);
     OBL_CHECK(text.find("Windowed=0\r\n") != std::string::npos);
     OBL_CHECK(text.find("Scale=2.5\r\n") != std::string::npos);
+    OBL_CHECK(text.find("PresentFilter=linear\r\n") != std::string::npos);
     OBL_CHECK(text.find("MaxFps=-1\r\n") != std::string::npos);
     OBL_CHECK(text.find("VSync=1\r\n") != std::string::npos);
     OBL_CHECK(text.find("ShowSettings=0\r\n") != std::string::npos);
@@ -155,4 +158,22 @@ OBL_TEST_CASE("start settings: the default file is created once, never replaced"
     WriteFile(dir.path / settings::kFileName, "[Display]\r\nWindowed=0\r\n");
     OBL_CHECK(settings::CreateDefaultFile(dir.path / settings::kFileName));
     OBL_CHECK_EQ(ReadFile(dir.path / settings::kFileName), std::string("[Display]\r\nWindowed=0\r\n"));
+}
+
+OBL_TEST_CASE("start settings: unknown graphics filters fall back to automatic without rewriting the file")
+{
+    test::TempPath dir("obl-start-settings");
+    const fs::path pack = MakePack(dir.path, "en", {"en"});
+    const fs::path file = dir.path / settings::kFileName;
+    const std::string original = "[Display]\r\nPresentFilter=unknown\r\n";
+    WriteFile(file, original);
+    const auto before = settings::Load(dir.path, pack);
+    OBL_CHECK(before.presentFilter == config::PresentFilter::Automatic);
+    OBL_CHECK_EQ(ReadFile(file), original);
+    auto after = before;
+    settings::Set(after, settings::PresentFilter, "nearest");
+    OBL_REQUIRE(settings::Save(dir.path, before, after));
+    OBL_CHECK(settings::Load(dir.path, pack).presentFilter == config::PresentFilter::Nearest);
+    settings::Set(after, settings::PresentFilter, "invalid");
+    OBL_CHECK(after.presentFilter == config::PresentFilter::Nearest);
 }
