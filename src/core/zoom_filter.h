@@ -1,0 +1,111 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <optional>
+#include <string_view>
+
+// Presentation-only 2x scaling of packed RGB samples. A 32-bit source word can carry unrelated high bits;
+// only the low 16 bits are read. No source pixels are modified.
+namespace obl::zoom_filter {
+
+enum class Mode { Legacy, Nearest, Adaptive };
+
+constexpr std::optional<Mode> Parse(std::string_view value)
+{
+    if (value == "legacy") return Mode::Legacy;
+    if (value == "nearest") return Mode::Nearest;
+    if (value == "adaptive") return Mode::Adaptive;
+    return std::nullopt;
+}
+
+template<bool rgb555> inline uint16_t Average(uint16_t a, uint16_t b)
+{
+    constexpr uint16_t mask = rgb555 ? 0x7bde : 0xf7de;
+    // Average without carries between packed color channels.
+    return static_cast<uint16_t>((a & b) + (((a ^ b) & mask) >> 1));
+}
+
+template<bool rgb555> inline bool Near(uint16_t a, uint16_t b)
+{
+    if (a == b) return true;
+    constexpr int redShift = rgb555 ? 10 : 11;
+    constexpr int greenShift = rgb555 ? 5 : 6;
+    const int red = std::abs(static_cast<int>((a >> redShift) & 31) - static_cast<int>((b >> redShift) & 31));
+    const int green = std::abs(static_cast<int>((a >> greenShift) & 31) - static_cast<int>((b >> greenShift) & 31));
+    const int blue = std::abs(static_cast<int>(a & 31) - static_cast<int>(b & 31));
+    // Compare on a common five-bit scale: small gradients may be mixed but distinct objects stay separate.
+    return red + green + blue <= 6;
+}
+
+template<bool rgb555> inline uint16_t Corner(uint16_t center, uint16_t a, uint16_t b, bool nearA, bool nearB, bool diagonal)
+{
+    if (nearA && nearB) return Average<rgb555>(center, Average<rgb555>(a, b));
+    if (nearA) return Average<rgb555>(center, a);
+    if (nearB) return Average<rgb555>(center, b);
+    // Two matching neighbors on a diagonal can soften a stair-step without blurring the whole edge.
+    if (diagonal && Near<rgb555>(a, b)) return Average<rgb555>(center, Average<rgb555>(a, b));
+    return center;
+}
+
+template<bool rgb555, bool adaptive, class Pixel>
+void Upscale(const Pixel* src, int srcStride, uint8_t* dst, size_t pitchBytes, int outWidth, int outHeight)
+{
+    const int width = outWidth / 2, height = outHeight / 2;
+    for (int y = 0; y < height; ++y) {
+        const auto* row = src + static_cast<ptrdiff_t>(y) * srcStride;
+        const auto* above = y > 0 ? row - srcStride : row;
+        const auto* below = y + 1 < height ? row + srcStride : row;
+        auto* out0 = dst + static_cast<size_t>(y) * 2 * pitchBytes;
+        auto* out1 = out0 + pitchBytes;
+        for (int x = 0; x < width; ++x) {
+            const uint16_t e = static_cast<uint16_t>(row[x]);
+            uint16_t top[2] = {e, e}, bottom[2] = {e, e};
+            if constexpr (adaptive) {
+                const uint16_t b = static_cast<uint16_t>(above[x]), h = static_cast<uint16_t>(below[x]);
+                const uint16_t d = static_cast<uint16_t>(row[x > 0 ? x - 1 : x]);
+                const uint16_t f = static_cast<uint16_t>(row[x + 1 < width ? x + 1 : x]);
+                if (b != e || d != e || f != e || h != e) {
+                    const bool nb = Near<rgb555>(e, b), nd = Near<rgb555>(e, d), nf = Near<rgb555>(e, f), nh = Near<rgb555>(e, h);
+                    const bool diagonal = !Near<rgb555>(b, h) && !Near<rgb555>(d, f);
+                    top[0] = Corner<rgb555>(e, b, d, nb, nd, diagonal);
+                    top[1] = Corner<rgb555>(e, b, f, nb, nf, diagonal);
+                    bottom[0] = Corner<rgb555>(e, h, d, nh, nd, diagonal);
+                    bottom[1] = Corner<rgb555>(e, h, f, nh, nf, diagonal);
+                }
+            }
+            std::memcpy(out0 + static_cast<size_t>(x) * 4, top, sizeof(top));
+            std::memcpy(out1 + static_cast<size_t>(x) * 4, bottom, sizeof(bottom));
+        }
+        // An odd viewport can leave a single column after the doubled source. Extend the last sample, never the next row.
+        if (outWidth & 1) {
+            std::memcpy(out0 + static_cast<size_t>(outWidth - 1) * 2, out0 + static_cast<size_t>(outWidth - 2) * 2, 2);
+            std::memcpy(out1 + static_cast<size_t>(outWidth - 1) * 2, out1 + static_cast<size_t>(outWidth - 2) * 2, 2);
+        }
+    }
+    if (outHeight & 1)
+        std::memcpy(dst + static_cast<size_t>(outHeight - 1) * pitchBytes, dst + static_cast<size_t>(outHeight - 2) * pitchBytes,
+                static_cast<size_t>(outWidth) * 2);
+}
+
+// The source contains floor(outWidth/2) by floor(outHeight/2) native pixels. Strides and pitch can include padding.
+// Legacy rendering is handled by the caller; the non-adaptive branch is a plain, full-color nearest-neighbor copy.
+template<class Pixel>
+void Upscale2x(const Pixel* src, int srcStride, uint8_t* dst, size_t pitchBytes, int outWidth, int outHeight, bool rgb555, Mode mode)
+{
+    if (!src || !dst || outWidth < 2 || outHeight < 2 || srcStride < outWidth / 2 ||
+            pitchBytes < static_cast<size_t>(outWidth) * 2)
+        return;
+    if (mode == Mode::Adaptive) {
+        if (rgb555)
+            Upscale<true, true>(src, srcStride, dst, pitchBytes, outWidth, outHeight);
+        else
+            Upscale<false, true>(src, srcStride, dst, pitchBytes, outWidth, outHeight);
+    } else {
+        Upscale<true, false>(src, srcStride, dst, pitchBytes, outWidth, outHeight);
+    }
+}
+
+} // namespace obl::zoom_filter

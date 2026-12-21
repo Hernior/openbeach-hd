@@ -170,3 +170,94 @@ OBL_TEST_CASE("day-night: variant choice, presented rows and light buffer clean-
     f.width = 0;
     OBL_CHECK(PresentedRows(f) == 0);
 }
+
+OBL_TEST_CASE("zoom filter: nearest preserves color, depth, odd edges and destination padding")
+{
+    for (bool rgb555 : {true, false}) {
+        const uint16_t red = rgb555 ? 0x7c00 : 0xf800;
+        const uint16_t green = rgb555 ? 0x03e0 : 0x07e0;
+        const uint32_t src[]{0xdead0000u | red, 0xbeef0000u | green, 0xffffffffu, 0x1234001fu, 0x88880000u, 0xffffffffu};
+        std::vector<uint8_t> out(6 * 12, 0xab);
+        zoom_filter::Upscale2x(src, 3, out.data(), 12, 5, 5, rgb555, zoom_filter::Mode::Nearest);
+        for (int y = 0; y < 5; ++y) {
+            for (int x = 0; x < 5; ++x)
+                OBL_CHECK(Out(out, x, y, 12) == static_cast<uint16_t>(src[(y < 2 ? 0 : 3) + (x < 2 ? 0 : 1)]));
+            OBL_CHECK(out[y * 12 + 10] == 0xab && out[y * 12 + 11] == 0xab);
+        }
+        OBL_CHECK(out[60] == 0xab && src[0] == (0xdead0000u | red));
+    }
+}
+
+OBL_TEST_CASE("zoom filter: adaptive reduces diagonal stair steps while keeping straight edges sharp")
+{
+    for (bool rgb555 : {true, false}) {
+        const uint16_t white = rgb555 ? 0x7fff : 0xffff;
+        const uint16_t red = rgb555 ? 0x7c00 : 0xf800;
+        const uint16_t half = rgb555 ? 0x3def : 0x7bef;
+        const uint16_t diagonal[]{white, white, 0, white, 0, 0, 0, 0, 0};
+        std::vector<uint8_t> out(6 * 12, 0);
+        zoom_filter::Upscale2x(diagonal, 3, out.data(), 12, 6, 6, rgb555, zoom_filter::Mode::Adaptive);
+        OBL_CHECK(Out(out, 2, 2, 12) == half);
+        OBL_CHECK(Out(out, 3, 3, 12) == 0);
+        const uint16_t vertical[]{red, 0, red, 0};
+        zoom_filter::Upscale2x(vertical, 2, out.data(), 12, 4, 4, rgb555, zoom_filter::Mode::Adaptive);
+        for (int y = 0; y < 4; ++y)
+            for (int x = 0; x < 4; ++x) OBL_CHECK(Out(out, x, y, 12) == (x < 2 ? red : 0));
+        const uint16_t gradient[]{red, static_cast<uint16_t>(red - (rgb555 ? 0x800 : 0x1000))};
+        zoom_filter::Upscale2x(gradient, 2, out.data(), 12, 4, 2, rgb555, zoom_filter::Mode::Adaptive);
+        OBL_CHECK(Out(out, 1, 0, 12) != Out(out, 0, 0, 12));
+    }
+}
+
+OBL_TEST_CASE("day-night: filtered zoom uses tinted native pixels in all weather variants")
+{
+    for (bool rgb555 : {true, false}) {
+        const Tones tones(rgb555);
+        const uint16_t white = rgb555 ? 0x7fff : 0xffff;
+        for (const auto mode : {zoom_filter::Mode::Nearest, zoom_filter::Mode::Adaptive}) {
+            Scene scene(4, 4);
+            for (int i = 0; i < 16; ++i) scene.Base()[i] = 0xdead0000u | white;
+            const uint8_t light[16] = {0, 1, 1, 0, 0, 1, 1, 0};
+            std::vector<uint8_t> shimmer(kShimmerBytes, 0);
+            auto f = MakeFrame(scene, tones, rgb555, true);
+            f.zoomFilter = mode;
+            f.light = light;
+            f.shimmer = shimmer.data();
+            f.bottomTrim = 2;
+            std::vector<uint8_t> out(4 * 10, 0xab);
+            for (auto variant : {Variant::Plain, Variant::NormalWeather, Variant::Lightmap}) {
+                Present(variant, f, out.data(), 10);
+                for (int y = 0; y < 2; ++y)
+                    for (int x = 0; x < 4; ++x) OBL_CHECK(Out(out, x, y, 10) == (variant == Variant::Lightmap ? 0 : white));
+                OBL_CHECK(out[8] == 0xab && out[20] == 0xab);
+            }
+        }
+    }
+    OBL_CHECK(zoom_filter::Parse("adaptive") == zoom_filter::Mode::Adaptive);
+    OBL_CHECK(zoom_filter::Parse("nearest") == zoom_filter::Mode::Nearest);
+    OBL_CHECK(zoom_filter::Parse("legacy") == zoom_filter::Mode::Legacy);
+    OBL_CHECK(!zoom_filter::Parse("unknown"));
+}
+
+OBL_TEST_CASE("day-night: filtered nearest retains nonuniform light and shimmer sampling")
+{
+    const Tones tones(true);
+    Scene scene(4, 2);
+    scene.At(0, 0) = 0x7c00;
+    scene.At(1, 0) = 0x001f;
+    scene.At(2, 0) = 0x03e0;
+    auto f = MakeFrame(scene, tones, true, true);
+    f.zoomFilter = zoom_filter::Mode::Nearest;
+    const uint8_t light[8] = {0, 1, 0};
+    f.light = light;
+    std::vector<uint8_t> out(16, 0);
+    Present(Variant::Lightmap, f, out.data(), 8);
+    OBL_CHECK(Out(out, 0, 0, 8) == 0 && Out(out, 1, 1, 8) == 0);
+    OBL_CHECK(Out(out, 2, 0, 8) == 0x001f && Out(out, 3, 1, 8) == 0x001f);
+    std::vector<uint8_t> shimmer(kShimmerBytes, 0);
+    shimmer[30] = 2; // first native pixel reads the green sample
+    f.shimmer = shimmer.data();
+    Present(Variant::NormalWeather, f, out.data(), 8);
+    OBL_CHECK(Out(out, 0, 0, 8) == 0x03e0 && Out(out, 1, 1, 8) == 0x03e0);
+    OBL_CHECK(Out(out, 2, 0, 8) == 0x001f && Out(out, 3, 1, 8) == 0x001f);
+}

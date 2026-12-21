@@ -91,6 +91,12 @@ void Load(const Text16& gameDirectory, bool createDefaults)
         g_settings.hudScale = std::atoi(hud.c_str());
     else if (hud != "auto")
         OBL_LOG("config: invalid HudScale, using auto");
+    std::string zoom = ini::ReadString(path, "Display", "ZoomFilter", "adaptive", 64);
+    if (os::HasEnv("OBL_SCRIPT")) zoom = "legacy"; // keep existing image-reference runs stable
+    if (const auto value = os::GetEnv("OBL_ZOOM_FILTER")) zoom = *value;
+    const auto zoomMode = zoom_filter::Parse(zoom);
+    g_settings.zoomFilter = zoomMode.value_or(zoom_filter::Mode::Adaptive);
+    if (!zoomMode) OBL_LOG("config: invalid ZoomFilter, using adaptive");
     g_settings.wheelZoom = ReadBool(path, "Display", "WheelZoom", true);
     if (const auto value = os::GetEnv("OBL_WHEEL_ZOOM")) g_settings.wheelZoom = *value != "0";
     if (const auto value = os::GetEnv("OBL_WINDOWED")) g_settings.windowed = std::atoi(value->c_str()) != 0;

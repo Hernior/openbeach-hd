@@ -15,3 +15,15 @@ an active mouse drag blocks wheel zoom. Building and scenery placement retain th
 zoom buttons and Page Up/Page Down still zoom around the center.
 
 To opt out, add `WheelZoom=0` to `[Display]` in `openbeach.ini` (default: 1), or set `OBL_WHEEL_ZOOM=0`.
+
+## Map zoom quality
+
+At 200% world zoom, `[Display] ZoomFilter=adaptive` (default) doubles the native world pixels using color-aware
+corner interpolation. It smooths small color transitions and diagonal stair steps while retaining flat colors,
+high-contrast straight edges, and the original sprite art. Day/night tones, lighting and heat shimmer are applied
+before scaling. The HUD, cursor, other zoom levels and simulation are not filtered.
+
+Choose `ZoomFilter=nearest` for intact hard pixels, or `ZoomFilter=legacy` to restore the engine's original
+doubled rendering. `OBL_ZOOM_FILTER` overrides the INI; existing scripted image references use legacy
+unless explicitly overridden. This is presentation filtering, not generation of missing texture detail.
+The adaptive mode performs additional CPU work on the doubled scene; if frame rate drops at large resolutions, use `nearest`.

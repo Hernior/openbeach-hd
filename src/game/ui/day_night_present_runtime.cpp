@@ -10,6 +10,7 @@
 #include "game/ui/renderer_types.h"
 #include "game/world/world_state.h"
 #include "core/log.h"
+#include "core/config.h"
 #include "core/call_counter.h"
 #include "game/ui/render_geometry.h"
 
@@ -59,6 +60,7 @@ Plan MakePlan(const Renderer* renderer)
     f.bottomTrim = bar_layout::MapTrim(renderer->m_bottomTrim);
     f.rgb555 = renderer->m_rgb555 == 1;
     f.doubled = renderer->m_zoomLevel == 0;
+    f.zoomFilter = config::Get().zoomFilter;
     f.scene = renderer->m_workBuffer;
     f.light = renderer->m_lightBuffer;
     f.tones = &game::GetWeather()->m_toneTables[0][0];

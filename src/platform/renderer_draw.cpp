@@ -8,6 +8,7 @@
 #include "game/ui/renderer_ops.h"
 #include "game/ui/surface_clip.h"
 #include "core/call_counter.h"
+#include "core/config.h"
 #include "core/frame_profiler.h"
 
 #include <algorithm>
@@ -37,7 +38,11 @@ void World(Renderer* r)
     const auto* surface = SurfaceAt(*r, 0);
     const int pitch = (surface->m_pitch & ~3) / 2;
     const int height = r->m_height - obl::bar_layout::MapTrim(r->m_bottomTrim);
-    if (r->m_zoomLevel == 0) {
+    const auto filter = config::Get().zoomFilter;
+    if (r->m_zoomLevel == 0 && filter != zoom_filter::Mode::Legacy) {
+        zoom_filter::Upscale2x(r->m_workBuffer, r->m_width, reinterpret_cast<uint8_t*>(bits), surface->m_pitch, r->m_width, height,
+                r->m_rgb555 != 0, filter);
+    } else if (r->m_zoomLevel == 0) {
         const uint16_t half = game::GetBlitHalfMask();
         for (int y = 0; y < height / 2; ++y) {
             auto* row = bits + y * 2 * pitch;

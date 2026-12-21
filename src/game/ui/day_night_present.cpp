@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstring>
+#include <vector>
 
 namespace obl::day_night {
 namespace {
@@ -91,6 +92,31 @@ template<bool k555> void PresentDoubled(const Frame& f, const uint8_t* shimmer, 
     }
 }
 
+// Apply the same weather, heat shimmer and light lookup used by the plain column of the old doubled loop,
+// then scale the tinted native image in both dimensions. The filter never sees depth or the HUD.
+template<bool k555> void PresentFiltered(const Frame& f, const uint8_t* shimmer, bool useLight, uint8_t* dest, uint32_t pitch)
+{
+    const int halfWidth = f.width / 2, rows = PresentedRows(f);
+    std::vector<uint16_t> native(static_cast<size_t>(halfWidth) * rows);
+    int shimmerRow = 0;
+    for (int y = 0; y < rows; ++y) {
+        const uint32_t* src = f.scene + static_cast<std::ptrdiff_t>(y) * f.width;
+        const uint8_t* lightRow = useLight ? f.light + static_cast<std::ptrdiff_t>(y) * f.width : nullptr;
+        auto* out = native.data() + static_cast<size_t>(y) * halfWidth;
+        for (int x = 0; x < halfWidth; ++x) {
+            int index = x;
+            if (shimmer) index += shimmer[shimmerRow + ((x - halfWidth) & 0x1f)];
+            const uint16_t shift = useLight ? static_cast<uint16_t>(lightRow[x + 1] << 7) : 0;
+            out[x] = Lookup<k555>(f.tones, Color(src + index), shift).Sum();
+        }
+        if (shimmer) {
+            shimmerRow += kShimmerRowBytes;
+            if (shimmerRow >= kShimmerBytes) shimmerRow = 0;
+        }
+    }
+    zoom_filter::Upscale2x(native.data(), halfWidth, dest, pitch, f.width, f.height - f.bottomTrim, k555, f.zoomFilter);
+}
+
 // Other zoom levels: 1:1, two scene pixels per loop pass. HeatWave jitters the pair's pixels independently (the first one reads shimmer
 // entry `column + 1`, the second `column`).
 template<bool k555> void PresentScaled(const Frame& f, const uint8_t* shimmer, bool useLight, uint8_t* dest, uint32_t pitch)
@@ -149,7 +175,12 @@ void Present(Variant variant, const Frame& frame, uint8_t* dest, uint32_t pitchB
     if (PresentedRows(frame) == 0 || (frame.doubled && (static_cast<uint32_t>(frame.width) >> 1) == 0)) return;
     const uint8_t* shimmer = variant == Variant::NormalWeather ? frame.shimmer : nullptr;
     const bool useLight = variant == Variant::Lightmap;
-    if (frame.doubled) {
+    if (frame.doubled && frame.zoomFilter != zoom_filter::Mode::Legacy) {
+        if (frame.rgb555)
+            PresentFiltered<true>(frame, shimmer, useLight, dest, pitchBytes);
+        else
+            PresentFiltered<false>(frame, shimmer, useLight, dest, pitchBytes);
+    } else if (frame.doubled) {
         if (frame.rgb555)
             PresentDoubled<true>(frame, shimmer, useLight, dest, pitchBytes);
         else

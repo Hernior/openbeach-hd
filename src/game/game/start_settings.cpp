@@ -41,6 +41,8 @@ std::string MakeDefaultFile()
                        "HudScale=auto\r\n"
                        "; 1 = map zoom with the mouse wheel, 0 = use the buttons and hotkeys only\r\n"
                        "WheelZoom=1\r\n"
+                       "; world zoom-in sampling: adaptive, nearest, legacy\r\n"
+                       "ZoomFilter=adaptive\r\n"
                        "; frame rate cap, -1 = match the display refresh rate, 0 = no frame cap\r\n"
                        "MaxFps=";
     text += std::to_string(config::kDefaultMaxFps);
