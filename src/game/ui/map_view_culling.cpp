@@ -1,3 +1,4 @@
+#include "core/zoom_levels.h"
 #include "core/frame_profiler.h"
 
 #include "game/ui/map_view.h"
@@ -122,7 +123,7 @@ renderer_ops::VisibleView NearWindow(const renderer_ops::VisibleView& visible)
     renderer_ops::VisibleView around = visible;
     const int marginX = around.width / 2, marginY = around.height / 2;
     // The test reaches width * 2 map pixels at zoom level 2 and width / 2 at level 0 (renderer_ops::IsRectVisible).
-    const float perMapPixel = visible.zoomLevel == 2 ? 0.5f : visible.zoomLevel == 0 ? 2.0f : 1.0f;
+    const float perMapPixel = zoom_levels::Percent(visible.zoomLevel) / 100.0f;
     const auto ahead = [&](float velocity, int size) {
         return static_cast<int>(std::clamp(velocity * kLookAheadSeconds, -static_cast<float>(size), static_cast<float>(size)));
     };

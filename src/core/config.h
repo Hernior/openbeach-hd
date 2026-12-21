@@ -95,8 +95,9 @@ struct Settings {
     int maxFps = kDefaultMaxFps; // [Display] MaxFps (0 = unlimited, -1 = match display)
     bool vsync = false; // [Display] VSync
     double scale = 1.0; // [Display] Scale (1..4, window size only)
-    zoom_filter::Mode zoomFilter = zoom_filter::Mode::Adaptive; // [Display] ZoomFilter: world-only native 2x filter
+    zoom_filter::Mode zoomFilter = zoom_filter::Mode::Adaptive; // [Display] ZoomFilter: enlarged world and fractional UI filter
     bool wheelZoom = true; // [Display] WheelZoom: 0 off, 1 normal, 2 precise, 3 fast
+    bool extendedZoom = true; // presentation-only intermediate wheel levels
     int wheelZoomUnits = 120; // accumulated wheel units per zoom step
     int hudScale = 0; // [Display] HudScale: 0 = automatic, otherwise percentage
     PresentFilter presentFilter = PresentFilter::Automatic; // [Display] PresentFilter

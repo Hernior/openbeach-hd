@@ -822,7 +822,7 @@ void DrawScaledBar(ui::GuiManager* gui, const bar_layout::HudGeometry& hud)
     ui::renderer::SetActiveSurface(renderer, 0);
     uint16_t* dest = ui::renderer::GetBackBufferBits(renderer);
     bar_layout::ScalePixels(hud, source->m_bits, source->m_pitch / 2, dest, ui::renderer::GetSurfacePitch(renderer) / 2,
-            renderer->m_greenMask, state.dx, state.dy);
+            renderer->m_greenMask, state.dx, state.dy, config::Get().zoomFilter == zoom_filter::Mode::Adaptive, renderer->m_rgb555 != 0);
     ui::renderer::UnlockSurface(renderer);
     ui::renderer::ReleaseSurface(renderer, layer);
 }
@@ -853,7 +853,7 @@ bool DrawScaledPanel(ui::GuiManager* gui, const bar_layout::PanelGeometry& g, in
     ui::renderer::SetActiveSurface(renderer, 0);
     uint16_t* dest = ui::renderer::GetBackBufferBits(renderer);
     bar_layout::ScalePanelPixels(g, extent, source->m_bits, source->m_pitch / 2, dest, ui::renderer::GetSurfacePitch(renderer) / 2,
-            renderer->m_width, renderer->m_height, renderer->m_greenMask);
+            renderer->m_width, renderer->m_height, renderer->m_greenMask, config::Get().zoomFilter == zoom_filter::Mode::Adaptive, renderer->m_rgb555 != 0);
     ui::renderer::UnlockSurface(renderer);
     ui::renderer::ReleaseSurface(renderer, layer);
     return true;
@@ -911,9 +911,15 @@ void DrawOverlay(ui::GuiManager* gui)
             }
         }
         if (gui->m_progressVisible) {
-            ui::renderer::BlitSurface(gui->m_renderer, gui->m_progressX0, gui->m_progressY0, gui->m_progressSurface);
-            if (gui->m_progressVisible && gui->m_progressBig && gui->m_progressDialog)
-                (static_cast<ui::GuiWidget*>(gui->m_progressDialog))->DrawOverlay();
+            const auto progress = gui_manager_frame::ProgressGeometry(*gui);
+            const auto overlay = [&] {
+                if (gui->m_progressBig && gui->m_progressDialog)
+                    static_cast<ui::GuiWidget*>(gui->m_progressDialog)->DrawOverlay();
+            };
+            if (progress.percent == 100 || !DrawScaledPanel(gui, progress, gui->m_progressSurface, progress.native, overlay)) {
+                ui::renderer::BlitSurface(gui->m_renderer, gui->m_progressX0, gui->m_progressY0, gui->m_progressSurface);
+                overlay();
+            }
         }
         // A reverse walk: the sentinel is read once, the first node again before every step (a draw may open or close a dialog).
         for (ui::GuiManagerDialogNode* it = gui->m_dialogs; it != gui->m_dialogs->m_next; it = it->m_previous) {

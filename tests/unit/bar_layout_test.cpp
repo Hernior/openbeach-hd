@@ -176,3 +176,12 @@ OBL_TEST_CASE("bar_layout.panels_fit_independently_of_the_bottom_bar")
     OBL_CHECK_EQ(bar::PreferredScale(1080), 150);
     OBL_CHECK_EQ(bar::PreferredScale(2160), 250);
 }
+
+OBL_TEST_CASE("bar_layout.fractional_smoothing_does_not_mix_the_transparent_key")
+{
+    constexpr uint16_t key = 0x07e0;
+    OBL_CHECK(obl::zoom_filter::SmoothKeyed(0, key, 50, key, false) == 0);
+    OBL_CHECK(obl::zoom_filter::SmoothKeyed(key, 0xffff, 50, key, false) == key);
+    const uint16_t gray = obl::zoom_filter::SmoothKeyed(0, 0xffff, 50, key, false);
+    OBL_CHECK(gray != 0 && gray != 0xffff && gray != key);
+}

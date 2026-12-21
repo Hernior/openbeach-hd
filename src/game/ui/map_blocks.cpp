@@ -1,4 +1,5 @@
 #include "game/ui/map_blocks.h"
+#include "core/zoom_levels.h"
 
 #include "core/byte_reader.h"
 #include "core/float_to_int.h"
@@ -21,7 +22,7 @@ float MapPixelsPerScreenPixel(int zoomLevel)
 {
     if (zoomLevel == 0) return 0.5f;
     if (zoomLevel == 2) return 2.0f;
-    return 1.0f;
+    return 100.0f / zoom_levels::Percent(zoomLevel);
 }
 
 namespace {

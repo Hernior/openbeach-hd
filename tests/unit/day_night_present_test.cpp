@@ -261,3 +261,18 @@ OBL_TEST_CASE("day-night: filtered nearest retains nonuniform light and shimmer 
     OBL_CHECK(Out(out, 0, 0, 8) == 0x03e0 && Out(out, 1, 1, 8) == 0x03e0);
     OBL_CHECK(Out(out, 2, 0, 8) == 0x001f && Out(out, 3, 1, 8) == 0x001f);
 }
+
+OBL_TEST_CASE("zoom filter: fractional nearest matches map offsets and leaves padding intact")
+{
+    const uint32_t source[] = {0x1234001f, 0x1234f800, 0x123407e0, 0x1234ffff};
+    for (const int percent : {125, 150, 175}) {
+        uint16_t dest[12];
+        for (auto& pixel : dest) pixel = 0xbeef;
+        zoom_filter::ScaleFractional<false>(source, 2, dest, 4, 2, 2, percent, false);
+        OBL_CHECK(dest[0] == 0x001f && dest[1] == 0x001f);
+        OBL_CHECK(dest[4] == 0x001f && dest[5] == 0x001f);
+        OBL_CHECK(dest[2] == 0xbeef && dest[6] == 0xbeef && dest[8] == 0xbeef);
+        zoom_filter::ScaleFractional<false>(source, 2, dest, 4, 2, 2, percent, true);
+        OBL_CHECK(dest[0] == 0x001f && dest[1] == 0x001f);
+    }
+}

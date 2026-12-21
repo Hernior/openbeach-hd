@@ -1,5 +1,7 @@
 #include "game/ui/renderer_ops.h"
 
+#include "core/zoom_levels.h"
+
 #include <algorithm>
 
 namespace obl::renderer_ops {
@@ -53,7 +55,10 @@ bool ZoomScale(int level, float& scale)
     case 0: scale = 2.0f; return true;
     case 1: scale = 1.0f; return true;
     case 2: scale = 0.5f; return true;
-    default: return false;
+    default:
+        if (!zoom_levels::Intermediate(level)) return false;
+        scale = zoom_levels::Percent(level) / 100.0f;
+        return true;
     }
 }
 
@@ -68,6 +73,9 @@ bool IsRectVisible(const VisibleView& view, int x, int y, int srcX, int srcY, ui
         } else if (view.zoomLevel == 0) {
             edgeX = static_cast<int>(static_cast<uint32_t>(view.width) >> 1) + view.x;
             edgeY = static_cast<int>(static_cast<uint32_t>(view.height) >> 1) + view.y;
+        } else if (zoom_levels::Intermediate(view.zoomLevel)) {
+            edgeX = view.x + zoom_levels::Span(view.width, view.zoomLevel);
+            edgeY = view.y + zoom_levels::Span(view.height, view.zoomLevel);
         } else {
             edgeX = edgeY = strayEdge;
         }
@@ -101,6 +109,9 @@ ClipResult ClipRect(const ClipView& view, int& x, int& y, int& left, int& top, i
         } else if (view.zoomLevel == 0) {
             edgeX = static_cast<int>(static_cast<uint32_t>(view.width) >> 1) + view.x;
             edgeY = static_cast<int>(static_cast<uint32_t>(view.height) >> 1) + view.y;
+        } else if (zoom_levels::Intermediate(view.zoomLevel)) {
+            edgeX = view.x + zoom_levels::Span(view.width, view.zoomLevel);
+            edgeY = view.y + zoom_levels::Span(view.height, view.zoomLevel);
         }
     }
     if (x > edgeX || y > edgeY) return result;

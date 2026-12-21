@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/float_to_int.h"
+#include "core/zoom_levels.h"
 #include "game/ui/gui_manager_types.h"
 
 #include <algorithm>
@@ -62,6 +63,10 @@ inline Point ClickCameraTarget(const Rect& widget, const ViewRect& view, int x, 
         target.x = static_cast<int32_t>(static_cast<uint32_t>(target.x) + quarterX);
         target.y = static_cast<int32_t>(static_cast<uint32_t>(target.y) + quarterY);
     }
+    if (zoom_levels::Intermediate(zoomLevel)) {
+        target.x += static_cast<int>(screenWidth / 2) - zoom_levels::Offset(static_cast<int>(screenWidth / 2), zoomLevel);
+        target.y += static_cast<int>(screenHeight / 2) - zoom_levels::Offset(static_cast<int>(screenHeight / 2), zoomLevel);
+    }
     return target;
 }
 
@@ -95,6 +100,9 @@ inline int CameraRectLines(const ViewRect& view, int zoomLevel, Line (&out)[4])
     } else if (zoomLevel == 0) {
         farX = view.x1 - (view.x1 - view.x0) / 2;
         farY = view.y1 - (view.y1 - view.y0) / 2;
+    } else if (zoom_levels::Intermediate(zoomLevel)) {
+        farX = view.x0 + zoom_levels::Offset(view.x1 - view.x0, zoomLevel);
+        farY = view.y0 + zoom_levels::Offset(view.y1 - view.y0, zoomLevel);
     } else {
         return 0;
     }

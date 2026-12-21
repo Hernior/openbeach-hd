@@ -51,6 +51,19 @@ class UpscaleSpritesTest(unittest.TestCase):
         image.save(self.root / name)
         return image
 
+    def test_authorized_all_bicubic(self):
+        for key in ("sign", "lamp"):
+            self.rgba_sheet(key + ".png")
+            write_doc(self.root, key, [animation("idle", [key + ".png"])])
+        result = run_tool(self.root, self.out, "--all", factor=3, filter_name="bicubic")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(sorted(p.stem for p in self.out.glob("*.json")), ["lamp", "sign"])
+        with Image.open(self.out / "sign.png") as image:
+            self.assertEqual(image.size, (12, 6))
+            self.assertEqual(image.getpixel((5, 3)), (220, 0, 0, 255))
+        result = run_tool(self.root, self.out, "--all", "sign")
+        self.assertNotEqual(result.returncode, 0)
+
     def test_rgba_batch_preserves_metadata_and_isolates_frames(self):
         self.rgba_sheet()
         self.rgba_sheet("other.png")

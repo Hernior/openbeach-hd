@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/zoom_levels.h"
+
 #include <algorithm>
 #include <cstdint>
 
@@ -21,7 +23,7 @@ struct ViewState {
     uint8_t m_drawObjectsArg = 0; // fourth argument of MapView::DrawObjects (the world's draw); nothing writes it
     uint8_t m_hotkeysDisabled = 0; // the world's update skips its hotkeys while set; only the constructor writes it
     uint8_t m_darkenByDepth = 0; // the world's draw darkens by depth after the objects; only the constructor writes it (0)
-    int m_zoomRequest = 0; // wanted zoom level 0..2 (hotkeys, zoom buttons, wheel); the world's update applies it
+    int m_zoomRequest = 0; // wanted native or intermediate zoom level (hotkeys, zoom buttons, wheel); the world's update applies it
     int m_zoomAnchorLevel = -1; // only wheel requests have an anchor, in unscaled display pixels
     int m_zoomAnchorX = 0, m_zoomAnchorY = 0;
     int m_zoomWheelRemainder = 0; // signed fractional wheel travel; never saved
@@ -36,9 +38,9 @@ inline void RequestCenteredZoom(ViewState& view, int level)
 }
 
 // Wheel input is in signed units of 120 per notch. Smooth wheels and touchpads must accumulate travel before zooming.
-inline bool RequestWheelZoom(ViewState& view, int current, int wheel, int x, int y, int unitsPerStep = 120)
+inline bool RequestWheelZoom(ViewState& view, int current, int wheel, int x, int y, int unitsPerStep = 120, bool extended = false)
 {
-    if (current < 0 || current > 2 || x < 0 || y < 0 || unitsPerStep <= 0) {
+    if (current < 0 || (current > 2 && !zoom_levels::Intermediate(current)) || x < 0 || y < 0 || unitsPerStep <= 0) {
         view.m_zoomWheelRemainder = 0;
         return false;
     }
@@ -53,7 +55,7 @@ inline bool RequestWheelZoom(ViewState& view, int current, int wheel, int x, int
     const int steps = static_cast<int>(std::clamp<int64_t>(total / unitsPerStep, -2, 2));
     view.m_zoomWheelRemainder = static_cast<int>(total % unitsPerStep);
     if (steps == 0) return false;
-    const int level = std::clamp(from - steps, 0, 2);
+    const int level = zoom_levels::Step(from, steps, extended);
     if (level == from) return false;
     if ((level == 0 && steps > 0) || (level == 2 && steps < 0)) view.m_zoomWheelRemainder = 0;
     view.m_zoomRequest = level;
@@ -66,7 +68,7 @@ inline bool RequestWheelZoom(ViewState& view, int current, int wheel, int x, int
 // Projected map pixels represented by a screen pixel at the native 2x, 1x and 0.5x levels.
 inline int ZoomMapOffset(int screenPixel, int level)
 {
-    return level == 0 ? screenPixel / 2 : level == 2 ? screenPixel * 2 : screenPixel;
+    return zoom_levels::Offset(screenPixel, level);
 }
 
 } // namespace obl::ui

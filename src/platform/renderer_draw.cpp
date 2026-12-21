@@ -9,6 +9,7 @@
 #include "game/ui/surface_clip.h"
 #include "core/call_counter.h"
 #include "core/config.h"
+#include "core/zoom_levels.h"
 #include "core/frame_profiler.h"
 
 #include <algorithm>
@@ -54,6 +55,12 @@ void World(Renderer* r)
                 row[x * 2 + 1] = row[pitch + x * 2 + 1] = color;
             }
         }
+    } else if (zoom_levels::Intermediate(r->m_zoomLevel)) {
+        const int percent = zoom_levels::Percent(r->m_zoomLevel);
+        if (r->m_rgb555)
+            zoom_filter::ScaleFractional<true>(r->m_workBuffer, r->m_width, bits, pitch, r->m_width, height, percent, filter == zoom_filter::Mode::Adaptive);
+        else
+            zoom_filter::ScaleFractional<false>(r->m_workBuffer, r->m_width, bits, pitch, r->m_width, height, percent, filter == zoom_filter::Mode::Adaptive);
     } else {
         for (int y = 0; y < height; ++y)
             for (int x = 0; x < r->m_width; ++x) bits[y * pitch + x] = static_cast<uint16_t>(r->m_workBuffer[y * r->m_width + x]);

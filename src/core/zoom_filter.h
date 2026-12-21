@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -115,6 +116,54 @@ void Upscale2x(const Pixel* src, int srcStride, uint8_t* dst, size_t pitchBytes,
     } else {
         Upscale<true, false>(src, srcStride, dst, pitchBytes, outWidth, outHeight);
     }
+}
+
+// Blend packed channels independently; no carries between channels or transparent-key interpolation.
+template<bool rgb555> inline uint16_t Blend(uint16_t a, uint16_t b, int weight)
+{
+    constexpr int redShift = rgb555 ? 10 : 11;
+    constexpr int greenMask = rgb555 ? 31 : 63;
+    const auto mix = [weight](int x, int y) { return (x * (100 - weight) + y * weight + 50) / 100; };
+    return static_cast<uint16_t>((mix((a >> redShift) & 31, (b >> redShift) & 31) << redShift) |
+            (mix((a >> 5) & greenMask, (b >> 5) & greenMask) << 5) | mix(a & 31, b & 31));
+}
+
+// Native world pixels enlarged at non-integer ratios. Coordinates match the camera's inverse transform.
+// Adaptive mode softens small gradients only; high-contrast edges stay crisp.
+template<bool rgb555, class Pixel>
+void ScaleFractional(const Pixel* src, int stride, uint16_t* dst, int pitch, int width, int height, int percent, bool adaptive)
+{
+    if (!src || !dst || width <= 0 || height <= 0 || percent <= 100 || percent >= 200 || pitch < width) return;
+    const int sw = (width * 100 + percent - 1) / percent, sh = (height * 100 + percent - 1) / percent;
+    if (stride < sw) return;
+    for (int y = 0; y < height; ++y) {
+        const int sy = y * 100 / percent, ny = std::min(sy + 1, sh - 1);
+        const int fy = y * 100 % percent * 100 / percent;
+        for (int x = 0; x < width; ++x) {
+            const int sx = x * 100 / percent, nx = std::min(sx + 1, sw - 1);
+            const int fx = x * 100 % percent * 100 / percent;
+            const uint16_t a = static_cast<uint16_t>(src[sy * stride + sx]);
+            uint16_t result = a;
+            if (adaptive) {
+                const uint16_t b = static_cast<uint16_t>(src[sy * stride + nx]);
+                const uint16_t c = static_cast<uint16_t>(src[ny * stride + sx]);
+                const uint16_t d = static_cast<uint16_t>(src[ny * stride + nx]);
+                const uint16_t top = Near<rgb555>(a, b) ? Blend<rgb555>(a, b, fx) : a;
+                const uint16_t bottom = Near<rgb555>(c, d) ? Blend<rgb555>(c, d, fx) : c;
+                result = Near<rgb555>(top, bottom) ? Blend<rgb555>(top, bottom, fy) : top;
+            }
+            dst[y * pitch + x] = result;
+        }
+    }
+}
+
+// A narrow transition at a fractional UI pixel edge, while exact integer scales keep pixel-art crisp.
+// A transparent neighbor is never mixed with the glyph or panel background.
+inline uint16_t SmoothKeyed(uint16_t a, uint16_t b, int weight, uint16_t key, bool rgb555)
+{
+    if (a == key || b == key || a == b || weight == 0) return a;
+    const uint16_t result = rgb555 ? Blend<true>(a, b, weight) : Blend<false>(a, b, weight);
+    return result == key ? a : result;
 }
 
 } // namespace obl::zoom_filter

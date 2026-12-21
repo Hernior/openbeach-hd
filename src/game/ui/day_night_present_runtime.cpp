@@ -11,6 +11,7 @@
 #include "game/world/world_state.h"
 #include "core/log.h"
 #include "core/config.h"
+#include "core/zoom_levels.h"
 #include "core/call_counter.h"
 #include "game/ui/render_geometry.h"
 
@@ -94,6 +95,23 @@ void Present(Renderer* renderer)
     if (auto* bits = obl::ui::renderer::GetBackBufferBits(renderer)) {
         const auto* surface = CurrentSurface(renderer);
         day_night::Present(plan.variant, plan.frame, reinterpret_cast<uint8_t*>(bits), SurfacePitch(surface));
+        if (zoom_levels::Intermediate(renderer->m_zoomLevel)) {
+            const int width = renderer->m_width, height = renderer->m_height - plan.frame.bottomTrim;
+            const int percent = zoom_levels::Percent(renderer->m_zoomLevel);
+            const int sw = zoom_levels::Span(width, renderer->m_zoomLevel), sh = zoom_levels::Span(height, renderer->m_zoomLevel);
+            const int pitch = static_cast<int>(SurfacePitch(surface) / sizeof(uint16_t));
+            static std::vector<uint16_t> native;
+            if (sw > 0 && sh > 0) {
+                native.resize(static_cast<size_t>(sw) * sh);
+                for (int y = 0; y < sh; ++y)
+                    std::copy_n(bits + y * pitch, sw, native.data() + y * sw);
+                const bool adaptive = plan.frame.zoomFilter == zoom_filter::Mode::Adaptive;
+                if (plan.frame.rgb555)
+                    zoom_filter::ScaleFractional<true>(native.data(), sw, bits, pitch, width, height, percent, adaptive);
+                else
+                    zoom_filter::ScaleFractional<false>(native.data(), sw, bits, pitch, width, height, percent, adaptive);
+            }
+        }
         renderer->m_surfaceLocked = 0;
     }
     if (day_night::ClearsLightBuffer(plan.variant, plan.frame.doubled)) ClearLightBuffer(renderer);

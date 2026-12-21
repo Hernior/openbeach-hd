@@ -17,7 +17,8 @@ zoom buttons and Page Up/Page Down still zoom around the center.
 
 Select **Wheel zoom** in the launcher: Off, Normal (one notch), Precise (two notches), or Fast (half notch). Smooth wheel
 motion accumulates to a full step rather than jumping on each small event. Wheel travel clears at range limits, when routed
-elsewhere, or on keyboard/button zoom. The three native zoom levels are unchanged. The same modes are `WheelZoom=0`, `1`,
+elsewhere, or on keyboard/button zoom. The original wheel levels remain available, with additional 125%, 150% and 175% steps by default.
+Disable the intermediate levels with `ExtendedZoom=0` under `[Display]` or `OBL_EXTENDED_ZOOM=0`. The same modes are `WheelZoom=0`, `1`,
 `2`, `3` under `[Display]`, or `OBL_WHEEL_ZOOM`.
 
 ## Map zoom quality
@@ -25,9 +26,9 @@ elsewhere, or on keyboard/button zoom. The three native zoom levels are unchange
 At 200% world zoom, `[Display] ZoomFilter=adaptive` (default) doubles the native world pixels using color-aware
 corner interpolation. It smooths small color transitions and diagonal stair steps while retaining flat colors,
 high-contrast straight edges, and the original sprite art. Day/night tones, lighting and heat shimmer are applied
-before scaling. The HUD, cursor, other zoom levels and simulation are not filtered.
+before scaling. Fractional map zoom uses an adaptive gradient filter (or nearest sampling), and enlarged fractional HUD/panel text and opaque edges receive a narrow transition. The cursor and simulation are not filtered.
 
 Choose **Zoom quality** in the launcher or set `ZoomFilter=nearest` for intact hard pixels, or `ZoomFilter=legacy` to restore
 the engine's original doubled rendering. `OBL_ZOOM_FILTER` overrides the INI; existing scripted image references use legacy
 unless explicitly overridden. This is presentation filtering, not generation of missing texture detail.
-The adaptive mode performs additional CPU work on the doubled scene; if frame rate drops at large resolutions, use `nearest`.
+The adaptive mode performs additional CPU work on the enlarged scene; if frame rate drops at large resolutions, use `nearest`.

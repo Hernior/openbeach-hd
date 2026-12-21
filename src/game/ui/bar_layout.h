@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/zoom_filter.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <optional>
@@ -89,7 +91,7 @@ inline int ScaledTrim(int width, int height, int trim)
 
 // Nearest sampling with the renderer's transparent color key. Pitches are in 16-bit pixels.
 inline void ScalePixels(const HudGeometry& g, const uint16_t* src, int srcPitch, uint16_t* dst, int dstPitch, uint16_t key,
-        int dx, int dy)
+        int dx, int dy, bool smooth = false, bool rgb555 = false)
 {
     if (!src || !dst) return;
     const int64_t left = dx, top = static_cast<int64_t>(g.Top()) + dy;
@@ -100,7 +102,18 @@ inline void ScalePixels(const HudGeometry& g, const uint16_t* src, int srcPitch,
     for (int y = y0; y < y1; ++y) {
         const uint16_t* row = src + g.SourceY(static_cast<int>(y - top)) * srcPitch;
         for (int x = x0; x < x1; ++x) {
-            const uint16_t pixel = row[g.SourceX(static_cast<int>(x - left))];
+            const int sx = g.SourceX(static_cast<int>(x - left));
+            uint16_t pixel = row[sx];
+            if (smooth && g.percent % 100 != 0) {
+                const int fx = static_cast<int>((x - left) * g.nativeWidth % g.width * 100 / g.width);
+                const int fy = static_cast<int>((y - top) * g.nativeHeight % g.scaledHeight * 100 / g.scaledHeight);
+                const int nx = std::min(sx + 1, g.nativeWidth - 1);
+                const int ny = std::min(g.SourceY(static_cast<int>(y - top)) + 1, g.nativeHeight - 1);
+                const auto* next = src + ny * srcPitch;
+                pixel = zoom_filter::SmoothKeyed(pixel, row[nx], std::max(0, fx - 50), key, rgb555);
+                const uint16_t bottom = zoom_filter::SmoothKeyed(next[sx], next[nx], std::max(0, fx - 50), key, rgb555);
+                pixel = zoom_filter::SmoothKeyed(pixel, bottom, std::max(0, fy - 50), key, rgb555);
+            }
             if (pixel != key) dst[y * dstPitch + x] = pixel;
         }
     }
@@ -163,7 +176,7 @@ inline PanelRect Union(PanelRect a, PanelRect b)
 
 // The layer may include a drop-down extending outside the original panel.
 inline void ScalePanelPixels(const PanelGeometry& g, PanelRect layer, const uint16_t* src, int srcPitch, uint16_t* dst,
-        int dstPitch, int screenWidth, int screenHeight, uint16_t key)
+        int dstPitch, int screenWidth, int screenHeight, uint16_t key, bool smooth = false, bool rgb555 = false)
 {
     if (!src || !dst) return;
     const int left = std::clamp(g.ScreenX(layer.left), 0, screenWidth);
@@ -173,7 +186,18 @@ inline void ScalePanelPixels(const PanelGeometry& g, PanelRect layer, const uint
     for (int y = top; y < bottom; ++y) {
         const uint16_t* row = src + (g.NativeY(y) - layer.top) * srcPitch;
         for (int x = left; x < right; ++x) {
-            const uint16_t pixel = row[g.NativeX(x) - layer.left];
+            const int sx = g.NativeX(x) - layer.left;
+            uint16_t pixel = row[sx];
+            if (smooth && g.percent % 100 != 0) {
+                const int fx = (x - g.ScreenX(g.NativeX(x))) * 100 / g.percent;
+                const int fy = (y - g.ScreenY(g.NativeY(y))) * 100 / g.percent;
+                const int nx = std::min(sx + 1, layer.Width() - 1);
+                const int ny = std::min(g.NativeY(y) - layer.top + 1, layer.Height() - 1);
+                const auto* next = src + ny * srcPitch;
+                pixel = zoom_filter::SmoothKeyed(pixel, row[nx], std::max(0, fx - 25), key, rgb555);
+                const uint16_t bottom = zoom_filter::SmoothKeyed(next[sx], next[nx], std::max(0, fx - 25), key, rgb555);
+                pixel = zoom_filter::SmoothKeyed(pixel, bottom, std::max(0, fy - 25), key, rgb555);
+            }
             if (pixel != key) dst[y * dstPitch + x] = pixel;
         }
     }

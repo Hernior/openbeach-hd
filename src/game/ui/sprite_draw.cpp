@@ -1,3 +1,4 @@
+#include "core/zoom_levels.h"
 #include "core/ascii_case.h"
 #include "game/ui/sprite_draw.h"
 
@@ -17,7 +18,7 @@ Blitter Choose(const Inputs& in)
     case kTypeShadow: return Blitter::Shadow;
     case kTypeBuilding:
         if (in.animIndex < 2 || IsLightmapName(in.animName)) return Blitter::Ui32;
-        if (in.zoomLevel == 0 || in.zoomLevel == 1) return Blitter::Shadow;
+        if (in.zoomLevel == 0 || zoom_levels::Native(in.zoomLevel) == 1) return Blitter::Shadow;
         return in.zoomLevel == kZoomOut ? Blitter::ShadowZoomOut : Blitter::None;
     case kTypeTranslucent: return in.zoomLevel == kZoomOut ? Blitter::TranslucentZoomOut : Blitter::Translucent;
     case kTypeType12: return in.zoomLevel == kZoomOut ? Blitter::Type12ZoomOut : Blitter::Type12;

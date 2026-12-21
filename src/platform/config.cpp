@@ -100,6 +100,8 @@ void Load(const Text16& gameDirectory, bool createDefaults)
     const auto wheelMode = ParseWheelZoomMode(wheel);
     g_settings.wheelZoomUnits = WheelZoomUnits(wheelMode.value_or(WheelZoomMode::Normal));
     g_settings.wheelZoom = g_settings.wheelZoomUnits != 0;
+    g_settings.extendedZoom = !os::HasEnv("OBL_SCRIPT") && ini::ReadString(path, "Display", "ExtendedZoom", "1", 64) != "0";
+    if (const auto value = os::GetEnv("OBL_EXTENDED_ZOOM")) g_settings.extendedZoom = *value == "1";
     if (!wheelMode) OBL_LOG("config: invalid WheelZoom, using normal");
     if (const auto value = os::GetEnv("OBL_WINDOWED")) g_settings.windowed = std::atoi(value->c_str()) != 0;
     if (const auto value = os::GetEnv("OBL_MAXFPS")) g_settings.maxFps = std::atoi(value->c_str());

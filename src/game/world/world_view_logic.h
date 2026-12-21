@@ -77,6 +77,12 @@ template<class Env> void ApplyZoomRequest(ui::ViewState& view, Env& env)
         env.SetCameraPos(x, y);
         return;
     }
+    if (zoom_levels::Intermediate(current) || zoom_levels::Intermediate(view.m_zoomRequest)) {
+        x += ui::ZoomMapOffset(static_cast<int>(width / 2), current) - ui::ZoomMapOffset(static_cast<int>(width / 2), view.m_zoomRequest);
+        y += ui::ZoomMapOffset(static_cast<int>(height / 2), current) - ui::ZoomMapOffset(static_cast<int>(height / 2), view.m_zoomRequest);
+        env.SetCameraPos(x, y);
+        return;
+    }
     if (current == 0) {
         x -= static_cast<int>(width >> 2);
         y -= static_cast<int>(height >> 2);
@@ -180,13 +186,13 @@ template<class Env> void UpdateHotkeys(const world::World& world, ui::ViewState&
     if (AnyKey(Engine::PanelBuild, [&](int key) { return env.KeyPressed(key); })) env.TogglePanel(Panel::Build);
     if (AnyKey(Engine::PanelScenery, [&](int key) { return env.KeyPressed(key); })) env.TogglePanel(Panel::Scenery);
     if (AnyKey(Engine::CameraZoomIn, [&](int key) { return env.KeyPressed(key); })) {
-        if (env.ZoomLevel() == 1)
+        if (env.ZoomLevel() == 1 || zoom_levels::Intermediate(env.ZoomLevel()))
             ui::RequestCenteredZoom(view, 0);
         else if (env.ZoomLevel() == 2)
             ui::RequestCenteredZoom(view, 1);
     }
     if (AnyKey(Engine::CameraZoomOut, [&](int key) { return env.KeyPressed(key); })) {
-        if (env.ZoomLevel() == 0)
+        if (env.ZoomLevel() == 0 || zoom_levels::Intermediate(env.ZoomLevel()))
             ui::RequestCenteredZoom(view, 1);
         else if (env.ZoomLevel() == 1)
             ui::RequestCenteredZoom(view, 2);

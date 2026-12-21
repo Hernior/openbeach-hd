@@ -24,6 +24,7 @@ PATH = re.compile(r"[a-z0-9_.-]+(?:/[a-z0-9_.-]+)*")
 FILTERS = {
     "nearest": Image.Resampling.NEAREST,
     "bilinear": Image.Resampling.BILINEAR,
+    "bicubic": Image.Resampling.BICUBIC,
     "lanczos": Image.Resampling.LANCZOS,
 }
 
@@ -199,8 +200,15 @@ def main() -> int:
     parser.add_argument("--filter", choices=FILTERS, default="bilinear", help="RGBA color frames only")
     parser.add_argument("--authorized-art", action="store_true", required=True,
                         help="confirm all selected artwork is yours or licensed for this use")
-    parser.add_argument("keys", nargs="+", help="explicit sprite keys (without .json)")
+    parser.add_argument("--all", action="store_true", help="convert every sprite JSON in the authorized source directory")
+    parser.add_argument("keys", nargs="*", help="explicit sprite keys (without .json)")
     args = parser.parse_args()
+    if args.all and args.keys:
+        parser.error("choose --all or explicit keys, not both")
+    if args.all:
+        args.keys = sorted(p.stem for p in args.source.glob("*.json") if p.is_file())
+    if not args.keys:
+        parser.error("choose at least one key or --all")
     try:
         upscale_batch(args.source, args.out, args.keys, args.factor, args.filter)
     except (OSError, ValueError, KeyError, TypeError, OverflowError) as exc:

@@ -42,6 +42,8 @@ std::string MakeDefaultFile()
                        "HudScale=auto\r\n"
                        "; mouse wheel zoom: 0 off, 1 normal, 2 precise (two notches), 3 fast (half notch)\r\n"
                        "WheelZoom=1\r\n"
+                       "; intermediate map wheel zoom: 1 enabled, 0 native steps only\r\n"
+                       "ExtendedZoom=1\r\n"
                        "; world zoom-in sampling: adaptive, nearest, legacy\r\n"
                        "ZoomFilter=adaptive\r\n"
                        "; frame rate cap, -1 = match the display refresh rate, 0 = no frame cap\r\n"

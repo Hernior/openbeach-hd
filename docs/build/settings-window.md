@@ -15,7 +15,7 @@ writes). Unit tests: `start_settings_test.cpp`, `settings_text_test.cpp`, `setti
 | Graphics filter | `[Display] PresentFilter` | Automatic, Crisp (nearest), or Smooth (linear); applies in windowed and fullscreen modes |
 | Interface scale | `[Display] HudScale` | Automatic, or 100% to 250%; menus, HUD and minimap fit independently of the world zoom and window size |
 | Wheel zoom | `[Display] WheelZoom` | Off, Normal, Precise or Fast; scroll sensitivity in gameplay |
-| Zoom quality | `[Display] ZoomFilter` | Adaptive, Crisp, or Legacy at 200% world zoom |
+| Zoom quality | `[Display] ZoomFilter` | Adaptive, Crisp, or Legacy for enlarged world zoom and fractional UI |
 | Keep mouse in window | `[Display] ConfineMouse` | |
 | Frame rate cap | `[Display] MaxFps` | match the display, choose a fixed cap from 30 to 240 FPS, or turn the cap off |
 | VSync | `[Display] VSync` | synchronize presentation with the display refresh |

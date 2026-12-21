@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/zoom_levels.h"
+
 #include "game/tables/building_behavior.h"
 #include "core/float_to_int.h"
 #include "game/ui/bar_layout.h"
@@ -154,7 +156,7 @@ template<class Env> void DrawTileOutline(Env& env, View* manager, uint32_t tileX
     void* renderer = manager->m_renderer;
     env.SetMoving(renderer, false);
     const int zoom = static_cast<const ui::Renderer*>(manager->m_renderer)->m_zoomLevel;
-    if (zoom == 0 || zoom == 1 || zoom == 2) {
+    if (zoom == 0 || zoom == 1 || zoom == 2 || zoom_levels::Intermediate(zoom)) {
         const int32_t divisor = zoom == 2 ? 2 : 1;
         auto sx = [&](const int32_t* p) { return (p[0] - cameraX) / divisor; };
         auto sy = [&](const int32_t* p) { return (p[1] - cameraY) / divisor; };
@@ -214,11 +216,21 @@ template<class Env> void SwitchMode(Env& env, View* manager)
 
 // ---- Mouse ----
 
+inline bar_layout::PanelGeometry ProgressGeometry(const View& manager)
+{
+    const auto& renderer = *manager.m_renderer;
+    const bar_layout::PanelRect rect{manager.m_progressX0, manager.m_progressY0, manager.m_progressX1, manager.m_progressY1};
+    auto g = bar_layout::Panel(rect, renderer.m_width, renderer.m_height, bar_layout::PreferredScale(renderer.m_height), false);
+    if (g.percent > 100) g.y = std::max(0, rect.bottom - bar_layout::CeilDivide(rect.Height() * g.percent, 100));
+    return g;
+}
+
 // GuiManager::UpdateProgressBarMouse: hover box of the progress bar and the mouse for its one or two widgets.
 template<class Env> void UpdateProgressBarMouse(Env& env, View* manager, int x, int y, int state)
 {
     manager->m_progressHovered = 0;
     if (!manager->m_progressVisible) return;
+    if (manager->m_renderer && bar_layout::HudScale() != 100) ProgressGeometry(*manager).ToNative(x, y);
     if (x <= manager->m_progressX1 && manager->m_progressX0 <= x && y <= manager->m_progressY1 && manager->m_progressY0 <= y)
         manager->m_progressHovered = 1;
     env.WidgetMouse(manager->m_progressButton, x, y, state);
@@ -287,8 +299,12 @@ inline bool WheelOverGui(const View& manager, int x, int y)
             bounds.bottom = bounds.top + sprite->m_sprite->m_anims[sprite->m_animIndex]->m_height;
         if (Contains(bounds, nativeX, nativeY)) return true;
     }
-    if (manager.m_progressVisible && Contains({manager.m_progressX0, manager.m_progressY0, manager.m_progressX1, manager.m_progressY1}, x, y))
-        return true;
+    if (manager.m_progressVisible) {
+        int nativeX = x, nativeY = y;
+        const auto progress = ProgressGeometry(manager);
+        progress.ToNative(nativeX, nativeY);
+        if (Contains(progress.native, nativeX, nativeY)) return true;
+    }
     return false;
 }
 

@@ -373,3 +373,24 @@ OBL_TEST_CASE("world_view.smooth_wheel_accumulates_and_resets")
     OBL_CHECK(ui::RequestWheelZoom(state, 1, -60, 100, 200, 60));
     OBL_CHECK_EQ(state.m_zoomRequest, 2);
 }
+
+OBL_TEST_CASE("world_view.extended_wheel_steps_preserve_legacy_ids")
+{
+    ui::ViewState state;
+    int level = 2;
+    for (const int next : {1, 10, 11, 12, 0}) {
+        OBL_CHECK(ui::RequestWheelZoom(state, level, 120, 301, 199, 120, true));
+        OBL_CHECK(state.m_zoomRequest == next);
+        level = next;
+    }
+    OBL_CHECK(!ui::RequestWheelZoom(state, 0, 120, 301, 199, 120, true));
+    for (const int next : {12, 11, 10, 1, 2}) {
+        OBL_CHECK(ui::RequestWheelZoom(state, level, -120, 301, 199, 120, true));
+        OBL_CHECK(state.m_zoomRequest == next);
+        level = next;
+    }
+    OBL_CHECK(ui::ZoomMapOffset(300, 10) == 240);
+    OBL_CHECK(ui::ZoomMapOffset(300, 11) == 200);
+    OBL_CHECK(ui::ZoomMapOffset(350, 12) == 200);
+    OBL_CHECK(zoom_levels::Span(301, 11) == 201);
+}

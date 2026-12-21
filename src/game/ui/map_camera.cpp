@@ -3,6 +3,8 @@
 #include "render_geometry.h"
 #include "game/ui/sprite_animation.h"
 
+#include "core/zoom_levels.h"
+
 #include <cmath>
 
 namespace obl::map_camera {
@@ -60,7 +62,11 @@ bool LimitsFor(const ui::MapView& view, int zoomLevel, Limits& out)
         spanW = viewW * 2;
         spanH = viewH * 2;
         break;
-    default: return false;
+    default:
+        if (!zoom_levels::Intermediate(zoomLevel)) return false;
+        spanW = zoom_levels::Span(view.m_viewWidth, zoomLevel);
+        spanH = zoom_levels::Span(view.m_viewHeight, zoomLevel);
+        break;
     }
     out.x = MakeAxisLimit(mapW, spanW, kMarginX);
     out.y = MakeAxisLimit(mapH, spanH, kMarginY);
@@ -150,8 +156,10 @@ bool ScrollTo(ui::MapView& view, const Screen& screen, const map_math::Terrain& 
     const int mapY = FloatToIntWrap(static_cast<double>(y) * render_geometry::kWorldYScale);
     const int lift = FloatToIntWrap(map_math::TerrainHeight(terrain, mapX, mapY));
 
-    const int left = static_cast<int>(Wrap(mapX) - (screen.width >> 1));
-    const int top = static_cast<int>(Wrap(mapY) - Wrap(lift) - (screen.height >> 1));
+    const int halfW = zoom_levels::Intermediate(screen.zoomLevel) ? zoom_levels::Offset(static_cast<int>(screen.width >> 1), screen.zoomLevel) : static_cast<int>(screen.width >> 1);
+    const int halfH = zoom_levels::Intermediate(screen.zoomLevel) ? zoom_levels::Offset(static_cast<int>(screen.height >> 1), screen.zoomLevel) : static_cast<int>(screen.height >> 1);
+    const int left = static_cast<int>(Wrap(mapX) - Wrap(halfW));
+    const int top = static_cast<int>(Wrap(mapY) - Wrap(lift) - Wrap(halfH));
     if (BelowOrNan(seconds, 1.1920928955078125e-07)) {
         view.m_cameraPositionX = static_cast<float>(left);
         view.m_cameraPositionY = static_cast<float>(top);

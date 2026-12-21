@@ -352,7 +352,7 @@ struct GameEnv {
             return false;
         m_wheelZoomAccepted = true;
         if (ui::RequestWheelZoom(game::GetContext().view, game::GetRenderer()->m_zoomLevel, wheel,
-                    x - map->m_viewLeft, y - map->m_viewTop, config::Get().wheelZoomUnits))
+                    x - map->m_viewLeft, y - map->m_viewTop, config::Get().wheelZoomUnits, config::Get().extendedZoom))
             map->StopCamera();
         // Even a partial notch belongs to map zoom, not a different mouse-wheel action.
         return true;
