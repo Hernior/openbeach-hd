@@ -827,6 +827,57 @@ void DrawScaledBar(ui::GuiManager* gui, const bar_layout::HudGeometry& hud)
     ui::renderer::ReleaseSurface(renderer, layer);
 }
 
+// Copy the cached panel and draw its dynamic overlay at native resolution before presenting both together.
+template<class Overlay>
+bool DrawScaledPanel(ui::GuiManager* gui, const bar_layout::PanelGeometry& g, int baseIndex, bar_layout::PanelRect extent, Overlay overlay)
+{
+    auto* renderer = gui->m_renderer;
+    const auto* base = ui::SurfaceAt(*renderer, baseIndex);
+    if (!base || !base->m_bits || extent.Width() <= 0 || extent.Height() <= 0) return false;
+    const int layer = ui::renderer::CreateSurface(renderer, extent.Width(), extent.Height(), 0);
+    ui::renderer::SetSurfaceScreenOrigin(renderer, layer, extent.left, extent.top);
+    ui::renderer::ClearSurface(renderer, layer);
+    const auto* source = ui::SurfaceAt(*renderer, layer);
+    if (!source || !source->m_bits) {
+        ui::renderer::ReleaseSurface(renderer, layer);
+        return false;
+    }
+    const int offsetX = g.native.left - extent.left, offsetY = g.native.top - extent.top;
+    const int copyWidth = std::min(base->m_width, g.native.Width());
+    const int copyHeight = std::min(base->m_height, g.native.Height());
+    for (int y = 0; y < copyHeight; ++y)
+        std::copy_n(base->m_bits + y * (base->m_pitch / 2), copyWidth,
+                source->m_bits + (y + offsetY) * (source->m_pitch / 2) + offsetX);
+    ui::renderer::SetActiveSurface(renderer, layer);
+    overlay();
+    ui::renderer::SetActiveSurface(renderer, 0);
+    uint16_t* dest = ui::renderer::GetBackBufferBits(renderer);
+    bar_layout::ScalePanelPixels(g, extent, source->m_bits, source->m_pitch / 2, dest, ui::renderer::GetSurfacePitch(renderer) / 2,
+            renderer->m_width, renderer->m_height, renderer->m_greenMask);
+    ui::renderer::UnlockSurface(renderer);
+    ui::renderer::ReleaseSurface(renderer, layer);
+    return true;
+}
+
+// An open combo box draws outside its dialog. Include the drop-down and scroll bar in the layer, not just the cached background.
+bar_layout::PanelRect DialogExtent(ui::GuiManager* gui, const bar_layout::PanelGeometry& g)
+{
+    auto bounds = g.native;
+    for (auto* node = gui->m_widgets; node; node = node->m_next) {
+        const auto* widget = node->m_widget;
+        if (!widget || !widget->m_visible || widget->m_modHidden || widget->m_type != static_cast<int>(ui::GuiType::List)) continue;
+        if (widget->m_x0 < g.native.left || widget->m_x0 >= g.native.right || widget->m_y0 < g.native.top || widget->m_y0 >= g.native.bottom)
+            continue;
+        const auto* list = static_cast<const ui::GuiListData*>(widget);
+        if (!list->m_panel) continue;
+        const auto* panel = list->m_panel;
+        bounds = bar_layout::Union(bounds, {panel->m_x0, panel->m_y0, panel->m_x1, panel->m_y1});
+        if (const auto* scroll = list->m_scroll)
+            bounds = bar_layout::Union(bounds, {scroll->m_x0, scroll->m_y0, scroll->m_x1, scroll->m_y1});
+    }
+    return bounds;
+}
+
 // Everything the GUI draws over the presented world, in direct mode on the back buffer: an optional background capture, the mode's
 // overlay, the HUD bar with its widgets and the message balloon, radar, progress bar, the open dialogs from the last to the first, the
 // software cursor (clipped at the right and bottom edges), credits and tooltip. Mode 6 keeps only the cursor, credits and tooltip.
@@ -853,8 +904,11 @@ void DrawOverlay(ui::GuiManager* gui)
                 DrawBar(gui, 0);
         }
         if (gui->m_radarEnabled) {
-            ui::renderer::BlitSurface(gui->m_renderer, gui->m_panelX0, gui->m_panelY0, gui->m_radarSurface);
-            gui->DrawRadar();
+            const auto radar = gui_manager_frame::RadarGeometry(*gui);
+            if (radar.percent == 100 || !DrawScaledPanel(gui, radar, gui->m_radarSurface, radar.native, [&] { gui->DrawRadar(); })) {
+                ui::renderer::BlitSurface(gui->m_renderer, gui->m_panelX0, gui->m_panelY0, gui->m_radarSurface);
+                gui->DrawRadar();
+            }
         }
         if (gui->m_progressVisible) {
             ui::renderer::BlitSurface(gui->m_renderer, gui->m_progressX0, gui->m_progressY0, gui->m_progressSurface);
@@ -865,6 +919,11 @@ void DrawOverlay(ui::GuiManager* gui)
         for (ui::GuiManagerDialogNode* it = gui->m_dialogs; it != gui->m_dialogs->m_next; it = it->m_previous) {
             ui::GuiManagerDialogEntry* entry = it->m_previous->m_entry;
             if (entry->m_state != 1) continue;
+            const auto geometry = gui_manager_frame::DialogGeometry(*gui->m_renderer, *entry->m_dialog);
+            gui->m_variableProvider = entry->m_provider;
+            if (geometry.percent != 100 && DrawScaledPanel(gui, geometry, entry->m_surface, DialogExtent(gui, geometry),
+                    [&] { entry->m_dialog->DrawOverlay(); }))
+                continue;
             int scratch[4];
             // The dialog starts with its widget base, so the widget facade takes the dialog as is.
             const int* bounds = (reinterpret_cast<ui::GuiWidget*>(entry->m_dialog))->GetBounds(scratch);

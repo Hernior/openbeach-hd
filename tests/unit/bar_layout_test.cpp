@@ -130,3 +130,33 @@ OBL_TEST_CASE("bar_layout.hud_scale_keyed_pixels")
     OBL_CHECK(dest[0] == 1 && dest[1] == 0 && dest[3] == 0);
     OBL_CHECK(dest[8] == 2 && dest[9] == 3 && dest[10] == 3 && dest[11] == 0);
 }
+
+OBL_TEST_CASE("bar_layout.panel_scaling_preserves_alignment_and_fits")
+{
+    const auto g = bar::Panel({800, 400, 1200, 600}, 1920, 1080, 150, true);
+    OBL_CHECK(g.percent == 150 && g.x == 700 && g.y == 350);
+    OBL_CHECK(g.ScreenX(1200) == 1300 && g.ScreenY(600) == 650);
+    for (int n = 800; n < 1200; ++n)
+        OBL_CHECK(g.NativeX(g.ScreenX(n)) == n);
+    OBL_CHECK(g.NativeX(g.x - 1) == 799);
+    const auto edge = bar::Panel({1700, 900, 1900, 1060}, 1920, 1080, 200, true);
+    OBL_CHECK(edge.ScreenX(1900) == 1920 && edge.ScreenY(1060) == 1080);
+    const auto limited = bar::Panel({0, 0, 1600, 1000}, 1920, 1080, 200, true);
+    OBL_CHECK(limited.percent == 108 && limited.ScreenY(1000) == 1080);
+    const auto original = bar::Panel({0, 0, 20, 20}, 1920, 1080, 100, true);
+    OBL_CHECK(original.percent == 100 && original.NativeX(50) == 50);
+    int x = -300, y = 25;
+    g.ToNative(x, y);
+    OBL_CHECK(x == -300 && y == 25);
+}
+
+OBL_TEST_CASE("bar_layout.panel_scaling_clips_overlay_and_preserves_key")
+{
+    const bar::PanelGeometry g{{1, 1, 3, 3}, 0, 0, 150};
+    const bar::PanelRect layer{0, 0, 3, 3};
+    const uint16_t src[]{7, 8, 9, 10, 11, 99, 12, 13, 14};
+    uint16_t dst[16]{};
+    bar::ScalePanelPixels(g, layer, src, 3, dst, 4, 4, 4, 99);
+    OBL_CHECK(dst[0] == 11 && dst[1] == 11 && dst[2] == 0);
+    OBL_CHECK(dst[8] == 13 && dst[10] == 14 && dst[15] == 0);
+}

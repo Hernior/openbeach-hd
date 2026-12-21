@@ -224,6 +224,21 @@ template<class Env> void UpdateProgressBarMouse(Env& env, View* manager, int x, 
     if (manager->m_progressDialog) env.WidgetMouse(manager->m_progressDialog, x, y, state);
 }
 
+// These are also used by the compositor, so the mouse sees exactly the enlarged artwork.
+inline bar_layout::PanelGeometry DialogGeometry(const ui::Renderer& renderer, const Dialog& dialog)
+{
+    const auto hud = bar_layout::Hud(renderer.m_width, renderer.m_height);
+    return bar_layout::Panel({dialog.m_x0, dialog.m_y0, dialog.m_x1, dialog.m_y1}, renderer.m_width, renderer.m_height, hud.percent, true);
+}
+
+inline bar_layout::PanelGeometry RadarGeometry(const View& manager)
+{
+    const auto& renderer = *manager.m_renderer;
+    const auto hud = bar_layout::Hud(renderer.m_width, renderer.m_height);
+    return bar_layout::Panel({manager.m_panelX0, manager.m_panelY0, manager.m_panelX1, manager.m_panelY1},
+            renderer.m_width, renderer.m_height, hud.percent, false);
+}
+
 // The button, HUD, radar, progress bar and mode receivers of one mouse state (the part of UpdateMouse after the wheel). A hovered or modal
 // dialog makes every later receiver see state 3 for both buttons. A dialog that took the click moves to the front unless any dialog in
 // the list is modal; the HUD bar (not in camera mode), the radar, the progress bar and finally the mode object (only when nobody took the
@@ -239,7 +254,11 @@ template<class Env> void DispatchMouse(Env& env, View* manager, int x, int y, in
         Dialog* dialog = entry->m_dialog;
         if (dialog->m_modal) modal = true;
         manager->m_variableProvider = entry->m_provider;
-        taken = env.DialogMouse(dialog, x, y, left);
+        int dialogX = x, dialogY = y;
+        // A title-bar drag uses physical mouse deltas; a moving transform must not feed back into its own position.
+        if (bar_layout::HudScale() != 100 && manager->m_renderer && !(dialog->m_dragging && left == 2))
+            DialogGeometry(*manager->m_renderer, *dialog).ToNative(dialogX, dialogY);
+        taken = env.DialogMouse(dialog, dialogX, dialogY, left);
         if (taken) hit = node;
         if (env.DialogHovered(dialog) || modal) left = right = kForcedButtonState;
     }
@@ -257,7 +276,10 @@ template<class Env> void DispatchMouse(Env& env, View* manager, int x, int y, in
         bar_layout::ToBar(barX, barY);
     if (manager->m_mode != kCameraMode && manager->m_mainItem && !taken) taken = env.WidgetMouseLeft(manager->m_mainItem, barX, barY, left);
     if (manager->m_mode != kCameraMode && manager->m_mainItem) env.WidgetMouseRight(manager->m_mainItem, barX, barY, right);
-    env.RadarMouse(manager, x, y, left);
+    int radarX = x, radarY = y;
+    if (bar_layout::HudScale() != 100 && manager->m_renderer && manager->m_radarEnabled)
+        RadarGeometry(*manager).ToNative(radarX, radarY);
+    env.RadarMouse(manager, radarX, radarY, left);
     env.ProgressBarMouse(manager, x, y, left);
     if (manager->m_modeObject && !taken) env.ModeMouse(manager->m_modeObject.get(), x, y, left, right);
 }
@@ -279,7 +301,10 @@ template<class Env> void UpdateMouse(Env& env, View* manager)
         bool taken = false;
         if (first != manager->m_dialogs && first->m_entry->m_state == kActiveDialog) {
             manager->m_variableProvider = first->m_entry->m_provider;
-            taken = env.DialogWheel(first->m_entry->m_dialog, x, y, wheel);
+            int dialogX = x, dialogY = y;
+            if (bar_layout::HudScale() != 100 && manager->m_renderer)
+                DialogGeometry(*manager->m_renderer, *first->m_entry->m_dialog).ToNative(dialogX, dialogY);
+            taken = env.DialogWheel(first->m_entry->m_dialog, dialogX, dialogY, wheel);
         }
         if (!taken && manager->m_modeObject) env.ModeWheel(manager->m_modeObject.get(), x, y, wheel);
     }

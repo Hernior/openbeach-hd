@@ -58,7 +58,7 @@ struct Env {
     std::vector<std::string> log;
     bool hovered[4]{}, takes[4]{}, mainHovered{}, mainTakes{}, touch{};
     int x = 50, y = 60, wheel = 0, left = 1, right = 0;
-    int mainX{}, mainY{};
+    int mainX{}, mainY{}, dialogX{}, dialogY{}, wheelX{}, wheelY{}, radarX{}, radarY{};
     int Index(Dialog* d)
     {
         for (int i = 0; i < 4; ++i)
@@ -70,13 +70,17 @@ struct Env {
         log.push_back("H" + std::to_string(Index(d)));
         return hovered[Index(d)];
     }
-    bool DialogWheel(Dialog* d, int, int, int w)
+    bool DialogWheel(Dialog* d, int atX, int atY, int w)
     {
+        wheelX = atX;
+        wheelY = atY;
         log.push_back("W" + std::to_string(Index(d)) + ":" + std::to_string(w));
         return false;
     }
-    bool DialogMouse(Dialog* d, int, int, int s)
+    bool DialogMouse(Dialog* d, int atX, int atY, int s)
     {
+        dialogX = atX;
+        dialogY = atY;
         log.push_back("M" + std::to_string(Index(d)) + ":" + std::to_string(s));
         return takes[Index(d)];
     }
@@ -103,7 +107,12 @@ struct Env {
     bool TouchPointer() { return touch; }
     int RightButton() { return right; }
     void BlurTextField() {}
-    void RadarMouse(View*, int, int, int s) { log.push_back("radar:" + std::to_string(s)); }
+    void RadarMouse(View*, int atX, int atY, int s)
+    {
+        radarX = atX;
+        radarY = atY;
+        log.push_back("radar:" + std::to_string(s));
+    }
     void ProgressBarMouse(View*, int, int, int s) { log.push_back("progress:" + std::to_string(s)); }
     void ModeWheel(void*, int, int, int) { log.push_back("modeW"); }
     void ModeMouse(void*, int, int, int l, int r) { log.push_back("modeM:" + std::to_string(l) + "," + std::to_string(r)); }
@@ -774,4 +783,43 @@ OBL_TEST_CASE("AddCreditsLine stops after the last loaded credit row")
     OBL_CHECK(credits.m_nextEntry == 2u);
     OBL_CHECK((env.fonts == std::vector<int>{1, 2}));
     OBL_CHECK(sentinel.m_previous->m_line->m_kind == 1);
+}
+
+OBL_TEST_CASE("UpdateMouse maps scaled panels and keeps physical drag deltas")
+{
+    struct RestoreScale {
+        int saved = obl::bar_layout::HudScale();
+        ~RestoreScale() { obl::bar_layout::HudScale() = saved; }
+    } restore;
+    obl::bar_layout::HudScale() = 150;
+    Fixture f;
+    f.render->m_width = 1920;
+    f.render->m_height = 1080;
+    f.Add(0, 1, false);
+    f.D(0)->m_x0 = 800;
+    f.D(0)->m_y0 = 400;
+    f.D(0)->m_x1 = 1200;
+    f.D(0)->m_y1 = 600;
+    f.view->m_radarEnabled = 1;
+    f.view->m_panelX0 = 10;
+    f.view->m_panelY0 = 10;
+    f.view->m_panelX1 = 110;
+    f.view->m_panelY1 = 110;
+    Env env{f};
+    env.x = 850;
+    env.y = 380;
+    env.wheel = 1;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.dialogX == 900 && env.dialogY == 420);
+    OBL_CHECK(env.wheelX == 900 && env.wheelY == 420);
+    f.D(0)->m_dragging = 1;
+    env.left = 2;
+    env.wheel = 0;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.dialogX == env.x && env.dialogY == env.y);
+    f.D(0)->m_dragging = 0;
+    env.x = 85;
+    env.y = 70;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.radarX == 60 && env.radarY == 50);
 }

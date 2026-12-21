@@ -100,6 +100,79 @@ inline void ScalePixels(const HudGeometry& g, const uint16_t* src, int srcPitch,
     }
 }
 
+// A panel keeps its native widget coordinates. Painting and input share the same inverse transform.
+// Unlike the bottom strip, the requested size is capped by both screen dimensions.
+struct PanelRect {
+    int left, top, right, bottom;
+    int Width() const { return right - left; }
+    int Height() const { return bottom - top; }
+};
+
+inline int FloorDivide(int n, int d)
+{
+    return n / d - (n % d < 0);
+}
+
+inline int CeilDivide(int n, int d)
+{
+    return n / d + (n % d > 0);
+}
+
+struct PanelGeometry {
+    PanelRect native;
+    int x, y, percent;
+    int NativeX(int screenX) const { return native.left + FloorDivide((screenX - x) * 100, percent); }
+    int NativeY(int screenY) const { return native.top + FloorDivide((screenY - y) * 100, percent); }
+    int ScreenX(int nativeX) const { return x + CeilDivide((nativeX - native.left) * percent, 100); }
+    int ScreenY(int nativeY) const { return y + CeilDivide((nativeY - native.top) * percent, 100); }
+    void ToNative(int& screenX, int& screenY) const
+    {
+        // Preserve the engine's off-window mouse sentinel.
+        if (screenX == -300 || screenY == -300 || percent == 100) return;
+        screenX = NativeX(screenX);
+        screenY = NativeY(screenY);
+    }
+};
+
+inline PanelGeometry Panel(PanelRect native, int screenWidth, int screenHeight, int requested, bool center)
+{
+    PanelGeometry g{native, native.left, native.top, 100};
+    if (requested <= 100 || native.Width() <= 0 || native.Height() <= 0) return g;
+    g.percent = std::max(100, std::min({requested, screenWidth * 100 / native.Width(), screenHeight * 100 / native.Height()}));
+    const int width = CeilDivide(native.Width() * g.percent, 100), height = CeilDivide(native.Height() * g.percent, 100);
+    if (center) {
+        g.x -= (width - native.Width()) / 2;
+        g.y -= (height - native.Height()) / 2;
+    }
+    // Leave sliding or partly off-screen windows free to animate; fully visible ones must still fit.
+    if (native.left >= 0 && native.right <= screenWidth) g.x = std::clamp(g.x, 0, std::max(0, screenWidth - width));
+    if (native.top >= 0 && native.bottom <= screenHeight) g.y = std::clamp(g.y, 0, std::max(0, screenHeight - height));
+    return g;
+}
+
+inline PanelRect Union(PanelRect a, PanelRect b)
+{
+    return {std::min(a.left, b.left), std::min(a.top, b.top), std::max(a.right, b.right), std::max(a.bottom, b.bottom)};
+}
+
+// The layer may include a drop-down extending outside the original panel.
+inline void ScalePanelPixels(const PanelGeometry& g, PanelRect layer, const uint16_t* src, int srcPitch, uint16_t* dst,
+        int dstPitch, int screenWidth, int screenHeight, uint16_t key)
+{
+    if (!src || !dst) return;
+    const int left = std::clamp(g.ScreenX(layer.left), 0, screenWidth);
+    const int right = std::clamp(g.ScreenX(layer.right), 0, screenWidth);
+    const int top = std::clamp(g.ScreenY(layer.top), 0, screenHeight);
+    const int bottom = std::clamp(g.ScreenY(layer.bottom), 0, screenHeight);
+    for (int y = top; y < bottom; ++y) {
+        const uint16_t* row = src + (g.NativeY(y) - layer.top) * srcPitch;
+        for (int x = left; x < right; ++x) {
+            const uint16_t pixel = row[g.NativeX(x) - layer.left];
+            if (pixel != key) dst[y * dstPitch + x] = pixel;
+        }
+    }
+}
+
 // How far a message balloon follows the ticker strip when a new width moves it: a scrolling one keeps its distance to the
 // edge it entered from, a resting one stays at the left edge.
 inline int BalloonShift(int oldLeft, int oldRight, int newLeft, int newRight, bool scrolling)
