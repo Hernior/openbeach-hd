@@ -95,7 +95,7 @@ struct LiveEnv {
     float MaxDistance() { return Sound()->maxDistance; }
     void WriteMaxDistance(float value) { Sound()->maxDistance = value; }
     int ZoomLevel() { return obl::ui::renderer::GetZoomLevel(); }
-    void WriteZoomRequest(int request) { game::GetContext().view.m_zoomRequest = request; }
+    void WriteZoomRequest(int request) { ui::RequestCenteredZoom(game::GetContext().view, request); }
     void WriteCameraGrab(bool grab) { Gui()->m_cameraGrabRequested = grab; }
     bool HasProvider() { return Gui()->m_variableProvider != nullptr; }
     int ProviderId() { return static_cast<int>(static_cast<object::Base*>(Gui()->m_variableProvider)->m_id); }

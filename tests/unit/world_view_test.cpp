@@ -149,6 +149,35 @@ OBL_TEST_CASE("world_view.zoom_keeps_the_view_centre")
     OBL_CHECK(Is(env, {"zoom1", "rain", "pos 1400 1100"}));
 }
 
+OBL_TEST_CASE("world_view.wheel_zoom_anchors_the_projected_map_point")
+{
+    Fixture f;
+    f.view->m_cameraX = 1000;
+    f.view->m_cameraY = 800;
+    Env env;
+    OBL_CHECK(ui::RequestWheelZoom(f.state, 1, 120, 240, 400));
+    ApplyZoomRequest(f.state, env);
+    OBL_CHECK(Is(env, {"zoom0", "rain", "pos 1120 1000"}));
+    OBL_CHECK_EQ(f.state.m_zoomAnchorLevel, -1);
+
+    env = Env();
+    env.zoom = 0;
+    OBL_CHECK(ui::RequestWheelZoom(f.state, 0, -240, 240, 400));
+    ApplyZoomRequest(f.state, env);
+    OBL_CHECK(Is(env, {"zoom2", "rain", "pos 640 200"}));
+
+    env = Env();
+    env.zoom = 2;
+    OBL_CHECK(!ui::RequestWheelZoom(f.state, 2, -120, 240, 400));
+    ApplyZoomRequest(f.state, env);
+    OBL_CHECK(env.calls.empty());
+
+    OBL_CHECK(ui::RequestWheelZoom(f.state, 2, 120, 240, 400));
+    ui::RequestCenteredZoom(f.state, 1);
+    ApplyZoomRequest(f.state, env);
+    OBL_CHECK(Is(env, {"zoom1", "rain", "pos 1400 1100"}));
+}
+
 OBL_TEST_CASE("world_view.camera_keys_and_edge_scroll")
 {
     Fixture f;

@@ -54,6 +54,7 @@ struct Settings {
     int maxFps = kDefaultMaxFps; // [Display] MaxFps (0 = unlimited, -1 = match display)
     bool vsync = false; // [Display] VSync
     double scale = 1.0; // [Display] Scale (1..4, window size only)
+    bool wheelZoom = true; // [Display] WheelZoom: zoom the world with the mouse wheel
     int hudScale = 0; // [Display] HudScale: 0 = automatic, otherwise percentage
     PresentFilter presentFilter = PresentFilter::Automatic; // [Display] PresentFilter
     std::string mods; // [Mods] Active: comma separated mod ids in load order (docs/modding/reference/mods.md); OBL_MODS replaces it

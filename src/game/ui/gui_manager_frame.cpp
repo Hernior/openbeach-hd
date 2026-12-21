@@ -341,6 +341,20 @@ struct GameEnv {
     void ModeExit(ui::GuiMode* mode) { mode->Exit(); }
     void ModeDelete(std::unique_ptr<ui::GuiMode>& mode) { mode.reset(); }
     void ModeEnter(ui::GuiMode* mode) { mode->Enter(); }
+    bool WheelZoom(int x, int y, int wheel)
+    {
+        if (!config::Get().wheelZoom || !HasWorld()) return false;
+        auto* map = MapView();
+        if (!map || map->m_mapLocked || map->m_movingMap) return false;
+        if (x < map->m_viewLeft || y < map->m_viewTop || x >= map->m_viewLeft + map->m_viewWidth ||
+                y >= map->m_viewTop + map->m_viewHeight)
+            return false;
+        if (!ui::RequestWheelZoom(game::GetContext().view, game::GetRenderer()->m_zoomLevel, wheel,
+                    x - map->m_viewLeft, y - map->m_viewTop))
+            return false;
+        map->StopCamera();
+        return true;
+    }
     void ModeWheel(ui::GuiMode* mode, int x, int y, int wheel) { mode->OnMouseWheel(x, y, wheel); }
     void ModeMouse(ui::GuiMode* mode, int x, int y, int left, int right) { mode->OnMouse(x, y, left, right); }
     std::unique_ptr<ui::GuiMode> NewMode(View* manager, int mode) { return ConstructMode(mode, manager); }

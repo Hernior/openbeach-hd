@@ -59,6 +59,8 @@ struct Env {
     bool hovered[4]{}, takes[4]{}, mainHovered{}, mainTakes{}, touch{};
     int x = 50, y = 60, wheel = 0, left = 1, right = 0;
     int mainX{}, mainY{}, dialogX{}, dialogY{}, wheelX{}, wheelY{}, radarX{}, radarY{};
+    int zoomCalls = 0;
+    bool dialogTakesWheel = false;
     int Index(Dialog* d)
     {
         for (int i = 0; i < 4; ++i)
@@ -75,7 +77,7 @@ struct Env {
         wheelX = atX;
         wheelY = atY;
         log.push_back("W" + std::to_string(Index(d)) + ":" + std::to_string(w));
-        return false;
+        return dialogTakesWheel;
     }
     bool DialogMouse(Dialog* d, int atX, int atY, int s)
     {
@@ -114,6 +116,7 @@ struct Env {
         log.push_back("radar:" + std::to_string(s));
     }
     void ProgressBarMouse(View*, int, int, int s) { log.push_back("progress:" + std::to_string(s)); }
+    bool WheelZoom(int, int, int) { ++zoomCalls; return true; }
     void ModeWheel(void*, int, int, int) { log.push_back("modeW"); }
     void ModeMouse(void*, int, int, int l, int r) { log.push_back("modeM:" + std::to_string(l) + "," + std::to_string(r)); }
     void MoveDialogToFront(View* frame, Node* node)
@@ -822,4 +825,73 @@ OBL_TEST_CASE("UpdateMouse maps scaled panels and keeps physical drag deltas")
     env.y = 70;
     UpdateMouse(env, f.view);
     OBL_CHECK(env.radarX == 60 && env.radarY == 50);
+}
+
+OBL_TEST_CASE("UpdateMouse zooms only over the map in the normal mode")
+{
+    struct RestoreScale {
+        int saved = obl::bar_layout::HudScale();
+        ~RestoreScale() { obl::bar_layout::HudScale() = saved; }
+    } restore;
+    obl::bar_layout::HudScale() = 150;
+    Fixture f;
+    f.render->m_width = 1920;
+    f.render->m_height = 1080;
+    f.view->m_mode = kDefaultMode;
+    f.view->m_modeObject = std::make_unique<FakeMode>();
+    Env env{f};
+    env.left = env.right = 0;
+    env.wheel = 120;
+    env.x = 600;
+    env.y = 500;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.zoomCalls == 1);
+
+    f.Add(0, 1, false);
+    f.D(0)->m_x0 = 800;
+    f.D(0)->m_y0 = 400;
+    f.D(0)->m_x1 = 1200;
+    f.D(0)->m_y1 = 600;
+    env.x = 710; // enlarged dialog, outside its native rectangle
+    env.y = 360;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.zoomCalls == 1);
+
+    env.x = 600;
+    env.y = 500;
+    f.D(0)->m_modal = 1;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.zoomCalls == 1);
+    f.D(0)->m_modal = 0;
+    env.dialogTakesWheel = true;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.zoomCalls == 1);
+    env.dialogTakesWheel = false;
+
+    f.view->m_radarEnabled = 1;
+    f.view->m_panelX0 = 10;
+    f.view->m_panelY0 = 10;
+    f.view->m_panelX1 = 110;
+    f.view->m_panelY1 = 110;
+    env.x = 130; // enlarged radar
+    env.y = 70;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.zoomCalls == 1);
+
+    f.view->m_mainItem = reinterpret_cast<Widget*>(&env);
+    env.x = 600;
+    env.y = 960; // enlarged HUD
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.zoomCalls == 1);
+
+    env.y = 500;
+    env.right = 2; // camera drag
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.zoomCalls == 1);
+    env.right = 0;
+    f.view->m_mode = 1; // not the normal map mode; leave the mode's wheel handler intact
+    env.log.clear();
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.zoomCalls == 1);
+    OBL_CHECK(std::find(env.log.begin(), env.log.end(), "modeW") != env.log.end());
 }

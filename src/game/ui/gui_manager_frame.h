@@ -5,6 +5,7 @@
 #include "game/ui/bar_layout.h"
 #include "game/ui/gui_manager_types.h"
 #include "game/ui/gui_containers_types.h"
+#include "game/ui/gui_lists_types.h"
 #include "game/ui/renderer_types.h"
 #include "game/ui/sprite.h"
 #include "game/world/world_state.h"
@@ -239,6 +240,59 @@ inline bar_layout::PanelGeometry RadarGeometry(const View& manager)
             renderer.m_width, renderer.m_height, hud.percent, false);
 }
 
+inline bool Contains(const bar_layout::PanelRect& rect, int x, int y)
+{
+    return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+}
+
+inline bar_layout::PanelRect WidgetRect(const Widget& widget)
+{
+    return {widget.m_x0, widget.m_y0, widget.m_x1, widget.m_y1};
+}
+
+// Use this frame's pointer position, not hover flags from the previous dispatch. The wheel runs before the mouse pass.
+inline bool WheelOverGui(const View& manager, int x, int y)
+{
+    if (!manager.m_renderer) return true;
+    const auto& renderer = *manager.m_renderer;
+    for (auto* node = manager.m_dialogs->m_next; node != manager.m_dialogs; node = node->m_next) {
+        const auto* entry = node->m_entry;
+        if (entry->m_state != kActiveDialog) continue;
+        const auto& dialog = *entry->m_dialog;
+        if (dialog.m_modal || dialog.m_dragging) return true;
+        int nativeX = x, nativeY = y;
+        const auto g = DialogGeometry(renderer, dialog);
+        g.ToNative(nativeX, nativeY);
+        if (Contains(g.native, nativeX, nativeY)) return true;
+        // A drop-down can extend beyond its parent dialog even when it has no scrollable rows.
+        for (auto* item = manager.m_widgets; item; item = item->m_next) {
+            const auto* widget = item->m_widget;
+            if (!widget || !widget->m_visible || widget->m_modHidden || widget->m_type != static_cast<int>(ui::GuiType::List)) continue;
+            if (!Contains(g.native, widget->m_x0, widget->m_y0)) continue;
+            const auto* list = static_cast<const ui::GuiListData*>(widget);
+            if (list->m_panel && Contains(WidgetRect(*list->m_panel), nativeX, nativeY)) return true;
+            if (list->m_scroll && Contains(WidgetRect(*list->m_scroll), nativeX, nativeY)) return true;
+        }
+    }
+
+    const auto hud = bar_layout::Hud(renderer.m_width, renderer.m_height);
+    const auto& bar = bar_layout::Current();
+    if (manager.m_mainItem && !bar.hidden && Contains({bar.dx, hud.Top() + bar.dy, renderer.m_width + bar.dx, renderer.m_height + bar.dy}, x, y))
+        return true;
+    if (manager.m_radarEnabled) {
+        int nativeX = x, nativeY = y;
+        const auto radar = RadarGeometry(manager);
+        radar.ToNative(nativeX, nativeY);
+        auto bounds = radar.native;
+        if (const auto* sprite = manager.m_radarSprite; sprite && sprite->m_sprite)
+            bounds.bottom = bounds.top + sprite->m_sprite->m_anims[sprite->m_animIndex]->m_height;
+        if (Contains(bounds, nativeX, nativeY)) return true;
+    }
+    if (manager.m_progressVisible && Contains({manager.m_progressX0, manager.m_progressY0, manager.m_progressX1, manager.m_progressY1}, x, y))
+        return true;
+    return false;
+}
+
 // The button, HUD, radar, progress bar and mode receivers of one mouse state (the part of UpdateMouse after the wheel). A hovered or modal
 // dialog makes every later receiver see state 3 for both buttons. A dialog that took the click moves to the front unless any dialog in
 // the list is modal; the HUD bar (not in camera mode), the radar, the progress bar and finally the mode object (only when nobody took the
@@ -306,7 +360,12 @@ template<class Env> void UpdateMouse(Env& env, View* manager)
                 DialogGeometry(*manager->m_renderer, *first->m_entry->m_dialog).ToNative(dialogX, dialogY);
             taken = env.DialogWheel(first->m_entry->m_dialog, dialogX, dialogY, wheel);
         }
-        if (!taken && manager->m_modeObject) env.ModeWheel(manager->m_modeObject.get(), x, y, wheel);
+        if (!taken && manager->m_modeObject) {
+            // Only the normal map mode gains zoom. Building/scenery placement keep their wheel rotation.
+            if (manager->m_mode == kDefaultMode && left == 0 && right == 0 && !WheelOverGui(*manager, x, y))
+                taken = env.WheelZoom(x, y, wheel);
+            if (!taken) env.ModeWheel(manager->m_modeObject.get(), x, y, wheel);
+        }
     }
     if (left == 1 && env.TouchPointer()) DispatchMouse(env, manager, x, y, 0, 0);
     DispatchMouse(env, manager, x, y, left, right);

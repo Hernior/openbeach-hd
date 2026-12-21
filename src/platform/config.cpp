@@ -91,6 +91,8 @@ void Load(const Text16& gameDirectory, bool createDefaults)
         g_settings.hudScale = std::atoi(hud.c_str());
     else if (hud != "auto")
         OBL_LOG("config: invalid HudScale, using auto");
+    g_settings.wheelZoom = ReadBool(path, "Display", "WheelZoom", true);
+    if (const auto value = os::GetEnv("OBL_WHEEL_ZOOM")) g_settings.wheelZoom = *value != "0";
     if (const auto value = os::GetEnv("OBL_WINDOWED")) g_settings.windowed = std::atoi(value->c_str()) != 0;
     if (const auto value = os::GetEnv("OBL_MAXFPS")) g_settings.maxFps = std::atoi(value->c_str());
     if (const auto value = os::GetEnv("OBL_VSYNC")) g_settings.vsync = std::atoi(value->c_str()) != 0;

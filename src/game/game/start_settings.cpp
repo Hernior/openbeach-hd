@@ -39,6 +39,8 @@ std::string MakeDefaultFile()
                        "PresentFilter=auto\r\n"
                        "; bottom HUD size: auto, 100, 125, 150, 175, 200 or 250 percent\r\n"
                        "HudScale=auto\r\n"
+                       "; 1 = map zoom with the mouse wheel, 0 = use the buttons and hotkeys only\r\n"
+                       "WheelZoom=1\r\n"
                        "; frame rate cap, -1 = match the display refresh rate, 0 = no frame cap\r\n"
                        "MaxFps=";
     text += std::to_string(config::kDefaultMaxFps);
