@@ -36,6 +36,13 @@ python tools/make_sprite.py --name my_stand --kind building --directions 4 --rep
 - Keep the animations, frame counts and directions of the sprite you replace. Only the texture size and the scale should change:
   sprite data can reach the simulation, so a different structure can move the world hashes.
 
+## Local image recipes
+
+[Asset recipes](recipes.md#hd-workflow) can enlarge an allowed PNG by 2x, 3x or 4x with alpha-aware interpolation
+and adjustable sharpening. For single-frame indexed sprite outputs, `sprite.scale` records the texture-to-logical
+ratio. This is not a bulk animation conversion: existing multi-frame sprites require matching metadata and all planes.
+Recipe-generated sprites still require world scope; generated screen images and overlays can use presentation scope.
+
 ## Planes of a building sprite
 
 A `kind: "building"` sprite has these planes. Each keeps its own size and hotspot in texture pixels, and the renderer scales

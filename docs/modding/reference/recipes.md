@@ -28,6 +28,7 @@ Mods cannot ship art derived from the player's copy of the game. Instead, a mod 
   - `animation`: animation key (default `"idle"`).
   - `hotspot`: `[x, y]` integer hotspot (default `[0, 0]`).
   - `palette_colors`: `64` or `256` (default `64` for `"character"`, `256` otherwise).
+  - `scale`: integer texture pixels per logical unit (`1..4`, default `1`); must divide both output dimensions. Hotspots are specified in texture pixels.
 
 ## Operations
 All operations use integer or 16.16 fixed-point arithmetic only, so the same source and recipe produce identical bytes on Windows, Linux and WebAssembly. Dimensions are capped at 4096 pixels per side.
@@ -37,8 +38,18 @@ All operations use integer or 16.16 fixed-point arithmetic only, so the same sou
 | `crop` | `x`, `y`, `width`, `height` | Extracts a rectangle inside the current image bounds. |
 | `mirror` | `axis`: `"horizontal"` \| `"vertical"` | Flips pixels horizontally or vertically. |
 | `scale` | `width`, `height`, optional `filter`: `"bilinear"` (default) \| `"nearest"` | Resamples using 16.16 fixed-point bilinear interpolation or integer nearest-neighbor. |
+| `upscale` | `factor` (`2..4`), optional `sharpness` (`0..100`, default `30`) | Enlarges both dimensions by the same factor using alpha-aware bilinear interpolation, then optionally enhances local RGB edges without changing alpha. |
 | `blur` | `radius` (`1..64`), optional `passes` (`1..5`, default `1`) | Separable integer box blur with clamped edges and round-to-nearest division. |
 | `pad` | `width`, `height`, optional `x`/`y` (default centered), optional `mode`: `"color"` (default) \| `"edge"` \| `"mirror"`, optional `color`: `[r, g, b, a]` (default `[0, 0, 0, 255]`) | Places the image on a new canvas, filling outside pixels by solid color, clamped edge pixels, or reflected pixels. |
+
+## HD workflow
+
+Use `{"op": "upscale", "factor": 2, "sharpness": 30}` to double both texture dimensions. This uses existing pixel
+information; it does not reconstruct missing detail. Set sharpness to zero for alpha-aware interpolation alone.
+The old `scale` operation is unchanged. For single-frame indexed sprite output, set `sprite.scale` to the same factor
+and specify the hotspot in enlarged texture coordinates. See [HD assets](hd-assets.md) for logical geometry and the
+limitations on replacing existing animation sheets. Use original or permissioned art, and distribute only recipes,
+not derived PNGs.
 
 ## Outputs
 - **PNG (`.png`):** encoded deterministically with `EncodePng` (8-bit RGB when every pixel is opaque, 8-bit RGBA otherwise).

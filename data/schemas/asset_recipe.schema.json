@@ -28,7 +28,8 @@
         "kind": { "enum": ["ui", "character", "building", "object_variants", "special"] },
         "animation": { "$ref": "obl.common#/$defs/key" },
         "hotspot": { "$ref": "obl.common#/$defs/vec2i" },
-        "palette_colors": { "enum": [64, 256] }
+        "palette_colors": { "enum": [64, 256] },
+        "scale": { "type": "integer", "minimum": 1, "maximum": 4 }
       },
       "additionalProperties": false
     }
@@ -68,6 +69,16 @@
             "filter": { "enum": ["bilinear", "nearest"] }
           },
           "required": ["op", "width", "height"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op": { "const": "upscale" },
+            "factor": { "type": "integer", "minimum": 2, "maximum": 4 },
+            "sharpness": { "type": "integer", "minimum": 0, "maximum": 100 }
+          },
+          "required": ["op", "factor"],
           "additionalProperties": false
         },
         {

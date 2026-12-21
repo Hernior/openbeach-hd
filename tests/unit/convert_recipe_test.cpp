@@ -184,6 +184,74 @@ OBL_TEST_CASE("convert.recipe_scale_blur_pad")
     OBL_CHECK_EQ(Pixel(out, 3, 0)[0], 255);
 }
 
+OBL_TEST_CASE("convert.recipe_upscale_alpha_and_sharpness")
+{
+    // Transparent red must not leak into the visible blue edge.
+    RgbaImage src{2, 1, {255, 0, 0, 0, 0, 0, 200, 255}};
+    RecipeOp op;
+    op.kind = RecipeOpKind::Upscale;
+    op.factor = 2;
+    op.sharpness = 0;
+    RgbaImage smooth, sharp;
+    std::string error;
+    OBL_REQUIRE(ApplyRecipeOperations(src, std::span<const RecipeOp>(&op, 1), smooth, error));
+    OBL_CHECK_EQ(smooth.width, 4);
+    OBL_CHECK_EQ(smooth.height, 2);
+    OBL_CHECK_EQ(Pixel(smooth, 1, 0)[0], 0);
+    OBL_CHECK_EQ(Pixel(smooth, 1, 0)[2], 200);
+    OBL_CHECK_EQ(Pixel(smooth, 1, 0)[3], 64);
+    OBL_CHECK_EQ(Pixel(smooth, 2, 0)[3], 191);
+
+    op.sharpness = 100;
+    OBL_REQUIRE(ApplyRecipeOperations(src, std::span<const RecipeOp>(&op, 1), sharp, error));
+    OBL_CHECK(sharp.pixels == smooth.pixels);
+
+    // A grayscale edge gains contrast while its alpha and dimensions remain the same.
+    src.pixels = {80, 80, 80, 255, 160, 160, 160, 255};
+    op.sharpness = 0;
+    OBL_REQUIRE(ApplyRecipeOperations(src, std::span<const RecipeOp>(&op, 1), smooth, error));
+    op.sharpness = 100;
+    OBL_REQUIRE(ApplyRecipeOperations(src, std::span<const RecipeOp>(&op, 1), sharp, error));
+    OBL_CHECK(Pixel(sharp, 0, 0)[0] < Pixel(smooth, 0, 0)[0]);
+    OBL_CHECK(Pixel(sharp, 3, 0)[0] > Pixel(smooth, 3, 0)[0]);
+    OBL_CHECK_EQ(Pixel(sharp, 0, 0)[3], 255);
+    RgbaImage repeat;
+    OBL_REQUIRE(ApplyRecipeOperations(src, std::span<const RecipeOp>(&op, 1), repeat, error));
+    OBL_CHECK(repeat.pixels == sharp.pixels);
+
+    op.factor = 4;
+    OBL_REQUIRE(ApplyRecipeOperations(src, std::span<const RecipeOp>(&op, 1), repeat, error));
+    OBL_CHECK_EQ(repeat.width, 8);
+    op.factor = 5;
+    OBL_CHECK(!ApplyRecipeOperations(src, std::span<const RecipeOp>(&op, 1), repeat, error));
+    op.factor = 2;
+    op.sharpness = -1;
+    OBL_CHECK(!ApplyRecipeOperations(src, std::span<const RecipeOp>(&op, 1), repeat, error));
+    op.sharpness = 101;
+    OBL_CHECK(!ApplyRecipeOperations(src, std::span<const RecipeOp>(&op, 1), repeat, error));
+    op.sharpness = 30;
+    const RgbaImage wide = MakePattern(2049, 1);
+    OBL_CHECK(!ApplyRecipeOperations(wide, std::span<const RecipeOp>(&op, 1), repeat, error));
+}
+
+OBL_TEST_CASE("convert.recipe_upscale_schema")
+{
+    const auto schemas = Schemas();
+    AssetRecipe recipe;
+    std::string error;
+    const std::string prefix = R"({"format":"obl.asset_recipe","version":1,"source":"images/screens/test.png",)"
+                               R"("output":"sprites/test.json","operations":[)";
+    const std::string suffix = R"(],"sprite":{"scale":2}})";
+    OBL_REQUIRE(ParseAssetRecipe(prefix + R"({"op":"upscale","factor":2})" + suffix, schemas, recipe, error));
+    OBL_REQUIRE(recipe.operations.size() == 1);
+    OBL_CHECK(recipe.operations[0].kind == RecipeOpKind::Upscale);
+    OBL_CHECK_EQ(recipe.operations[0].factor, 2);
+    OBL_CHECK_EQ(recipe.operations[0].sharpness, 30);
+    OBL_CHECK_EQ(recipe.sprite.scale, 2);
+    OBL_CHECK(!ParseAssetRecipe(prefix + R"({"op":"upscale","factor":1})" + suffix, schemas, recipe, error));
+    OBL_CHECK(!ParseAssetRecipe(prefix + R"({"op":"upscale","factor":2,"sharpness":101})" + suffix, schemas, recipe, error));
+}
+
 OBL_TEST_CASE("convert.recipe_determinism")
 {
     const RgbaImage src = MakePattern(16, 12);
@@ -256,7 +324,7 @@ OBL_TEST_CASE("convert.recipe_cache_and_missing_source")
         "operations": [
             { "op": "crop", "x": 0, "y": 0, "width": 6, "height": 6 },
             { "op": "mirror", "axis": "horizontal" },
-            { "op": "scale", "width": 12, "height": 6 }
+            { "op": "upscale", "factor": 2, "sharpness": 30 }
         ]
     })";
     const std::string missingRecipe = R"({
@@ -328,12 +396,13 @@ OBL_TEST_CASE("convert.recipe_sprite_output_roundtrip")
         "source": "images/screens/src.png",
         "output": "sprites/derived_icon.json",
         "operations": [
-            { "op": "scale", "width": 16, "height": 12, "filter": "nearest" }
+            { "op": "upscale", "factor": 2, "sharpness": 30 }
         ],
         "sprite": {
             "kind": "ui",
             "animation": "idle",
             "hotspot": [8, 6],
+            "scale": 2,
             "palette_colors": 256
         }
     })";
@@ -354,8 +423,9 @@ OBL_TEST_CASE("convert.recipe_sprite_output_roundtrip")
     OBL_CHECK_EQ(sprite.name, std::string("derived_icon"));
     OBL_CHECK_EQ(sprite.type, uint32_t{1});
     OBL_REQUIRE(sprite.anims.size() == 1);
-    OBL_CHECK_EQ(sprite.anims[0].width, uint16_t{16});
-    OBL_CHECK_EQ(sprite.anims[0].height, uint16_t{12});
+    OBL_CHECK_EQ(sprite.m_scale, 2.0);
+    OBL_CHECK_EQ(sprite.anims[0].width, uint16_t{20});
+    OBL_CHECK_EQ(sprite.anims[0].height, uint16_t{16});
     OBL_CHECK_EQ(sprite.anims[0].hotspotX, int16_t{8});
     OBL_CHECK_EQ(sprite.anims[0].hotspotY, int16_t{6});
     std::vector<uint8_t> encoded;

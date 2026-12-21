@@ -28,7 +28,7 @@ struct RgbaImage {
     std::vector<uint8_t> pixels;
 };
 
-enum class RecipeOpKind { Crop, Mirror, Scale, Blur, Pad };
+enum class RecipeOpKind { Crop, Mirror, Scale, Blur, Pad, Upscale };
 enum class MirrorAxis { Horizontal, Vertical };
 enum class ScaleFilter { Bilinear, Nearest };
 enum class PadMode { Color, Edge, Mirror };
@@ -44,6 +44,8 @@ struct RecipeOp {
     ScaleFilter filter = ScaleFilter::Bilinear;
     int radius = 1;
     int passes = 1;
+    int factor = 2;
+    int sharpness = 30; // Upscale: percent of the local high-pass signal
     PadMode padMode = PadMode::Color;
     std::array<uint8_t, 4> color = {0, 0, 0, 255};
 };
@@ -55,6 +57,7 @@ struct RecipeSpriteOptions {
     int hotspotY = 0;
     int paletteColors = 256;
     bool hasPaletteColors = false;
+    int scale = 1; // texture pixels per logical unit
 };
 
 struct AssetRecipe {
