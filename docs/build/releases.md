@@ -18,6 +18,17 @@ Windows installer per architecture (x64 and arm64), an experimental macOS disk i
 No debug info is published: the PDBs stay in the build tree, and the Linux and macOS binaries are stripped (the exported
 symbols stay, so a crash report still names exported functions).
 
+## Fork HD Alpha (Windows x64)
+
+The independent [HD Alpha workflow](ci.md#hd-alpha-workflow) builds a **portable, unsigned experimental ZIP only**.
+It does not build or run the installer. Extract it into a new writable directory rather than over an existing installation.
+Run `game/Demo.cmd` to play the project's own L0 demo without commercial game data. The regular release README describes
+additional installation options that are not shipped in an HD Alpha. Import only a legally acquired copy of the commercial
+game if desired, using the existing importer. No commercial game artwork is included.
+
+The prerelease has a SHA-256 file and a source commit file. Verify the checksum before extracting and use the exact
+commit to report defects. The archive is not an assertion of stable compatibility with all Windows PCs or installed packs.
+
 ## Layout
 The archive puts the guides at the top, so a player sees where to start:
 

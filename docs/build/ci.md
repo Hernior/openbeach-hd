@@ -56,6 +56,25 @@ skip recommended packages. The Windows game and anything that needs the player's
 CI; they run locally ([running-the-game.md](running-the-game.md)). The windowed Linux game is also built and smoke-tested by the
 release workflow.
 
+## HD Alpha workflow
+
+The fork's separate `.github/workflows/hd-alpha.yml` runs on pushes to `feat/hd-rendering` and `develop`, on
+`hd-v<engine version>-alpha.<number>` tags, and by manual dispatch once available on the default branch.
+It does not run release-please or deploy Pages.
+
+| Job | Check and output |
+|---|---|
+| `tools` | Content lint, sprite authoring tests and a synthetic HD comparison artifact |
+| `windows` | Windows x64 optimized build, upstream L0 references, unit tests, both explicit presentation filters, HD sprite and presentation tests, and the unpacked executable smoke test |
+| `prerelease` | Verify the ZIP checksum and source commit; publish only on the first successful feature-branch build, an explicit HD tag, or a manual publish request in this fork |
+
+The Windows job calls `windows_release.ps1 -PortableOnly` so it needs no installer tool and does not skip tests. Its output
+is the `hd-windows-x64` artifact (30 days), containing the exact tested ZIP, `SHA256SUMS.txt` and `SOURCE-COMMIT.txt`.
+The first successful feature-branch build creates `hd-v<engine version>-alpha.1` as a prerelease, not the latest stable
+release. Existing release assets are never replaced. Later feature pushes remain workflow artifacts unless explicitly
+tagged or dispatched with publication enabled. Publication is blocked if a preceding job fails.
+The engine's upstream version file is not bumped by this workflow.
+
 ## Related topics
 - [Local checks](ci-local.md): reproducing the jobs on your machine.
 - [L0 tests and compile time](ci-l0.md): no-data coverage, compiler-cache diagnosis and fast builds.

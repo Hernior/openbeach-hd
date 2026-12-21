@@ -2,13 +2,15 @@
 # conversion, runs the L0 references on that build, lays out the release with tools/ci/release/stage.py, packs it and
 # builds the installer from the same directory (Inno Setup 6, tools/ci/release/installer/openbeach.iss).
 # tools/ci/windows_smoke.ps1 then starts the unpacked archive and the silently installed game.
-#   ./tools/ci/windows_release.ps1 [-Version <v>] [-Arch x64|arm64] [-SkipTests]
+#   ./tools/ci/windows_release.ps1 [-Version <v>] [-Arch x64|arm64] [-SkipTests] [-PortableOnly]
 # Writes build/dist/openbeach-<version>-windows-<arch>.zip and build/dist/openbeach-<version>-windows-<arch>-installer.exe.
 param(
     [string]$Version = '',
     [ValidateSet('x64', 'arm64')][string]$Arch = 'x64',
     # Only for a local packaging check: the release job always runs the references.
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    # Alpha builds package the ZIP without an installer or machine-wide setup.
+    [switch]$PortableOnly
 )
 $ErrorActionPreference = 'Stop'
 $repo = Resolve-Path (Join-Path $PSScriptRoot '..\..')
@@ -60,6 +62,10 @@ try {
         --out (Join-Path $dist $name) --zip $zip --epoch $epoch --bin @binaries
     if ($LASTEXITCODE) { throw "staging failed ($LASTEXITCODE)" }
     $artifacts = @(Get-Item $zip)
+    if ($PortableOnly) {
+        $artifacts | ForEach-Object { '{0}  {1:N1} MB' -f $_.Name, ($_.Length / 1MB) }
+        return
+    }
     $iscc = Find-Iscc
     $installer = Join-Path $dist "$name-installer.exe"
     Remove-Item -LiteralPath $installer -Force -ErrorAction SilentlyContinue
