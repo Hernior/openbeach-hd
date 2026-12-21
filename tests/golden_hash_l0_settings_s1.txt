@@ -8,6 +8,7 @@
 # @env OBL_WINDOWED=0
 # @env OBL_CONFINEMOUSE=0
 # @env OBL_SCALE=2.5
+# @env OBL_PRESENT_FILTER=linear
 # @env OBL_MAXFPS=-1
 # @env OBL_VSYNC=1
 # @env OBL_PLAYMOVIE=0

@@ -71,6 +71,9 @@ int g_probeX = -1, g_probeY = -1; // the output pixel the next verification repo
 // SDL's software renderer scales with linear filtering on the CPU: at 1.5x that pass costs several times the frame, so it
 // keeps the direct nearest path. OBL_SHARP_SCALE=1 forces the sharp path there (tests); 0 turns it off everywhere.
 bool g_sharpAllowed;
+enum class PresentFilter { Automatic, Nearest, Linear };
+PresentFilter g_filter = PresentFilter::Automatic;
+bool g_textureLinear;
 SDL_PixelFormat g_sourceFormat = SDL_PIXELFORMAT_UNKNOWN;
 
 SdlEventCounts g_eventCounts;
@@ -223,6 +226,16 @@ bool Attach()
     const char* sharp = std::getenv("OBL_SHARP_SCALE");
     const bool software = std::strcmp(SDL_GetRendererName(g_renderer), SDL_SOFTWARE_RENDERER) == 0;
     g_sharpAllowed = sharp ? std::strcmp(sharp, "0") != 0 : !software;
+    // The explicit filter overrides automatic sharp scaling; only presentation is affected.
+    g_filter = PresentFilter::Automatic;
+    if (const char* filter = std::getenv("OBL_PRESENT_FILTER")) {
+        if (std::strcmp(filter, "linear") == 0)
+            g_filter = PresentFilter::Linear;
+        else if (std::strcmp(filter, "nearest") == 0)
+            g_filter = PresentFilter::Nearest;
+        else if (std::strcmp(filter, "auto") != 0)
+            OBL_LOG("sdl presenter: unknown OBL_PRESENT_FILTER '%s', using auto", filter);
+    }
     g_attached = true;
     g_stats.active = true;
     OBL_LOG("sdl presenter: SDL %d.%d.%d, renderer '%s' on the game window", SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_MICRO_VERSION,
@@ -244,10 +257,19 @@ bool EnsureTexture(SDL_PixelFormat format, int width, int height)
     SDL_SetTextureBlendMode(g_texture, SDL_BLENDMODE_NONE);
 #ifdef __ANDROID__
     // Fractional scaling on phone screens breaks pixel fonts under nearest sampling (docs/build/android.md).
-    SDL_SetTextureScaleMode(g_texture, SDL_SCALEMODE_LINEAR);
+    const SDL_ScaleMode automaticMode = SDL_SCALEMODE_LINEAR;
 #else
-    SDL_SetTextureScaleMode(g_texture, SDL_SCALEMODE_NEAREST);
+    const SDL_ScaleMode automaticMode = SDL_SCALEMODE_NEAREST;
 #endif
+    SDL_ScaleMode requestedMode = automaticMode;
+    if (g_filter == PresentFilter::Linear)
+        requestedMode = SDL_SCALEMODE_LINEAR;
+    else if (g_filter == PresentFilter::Nearest)
+        requestedMode = SDL_SCALEMODE_NEAREST;
+    if (!SDL_SetTextureScaleMode(g_texture, requestedMode))
+        OBL_LOG("sdl presenter: could not set texture filter: %s", SDL_GetError());
+    SDL_ScaleMode actualMode = SDL_SCALEMODE_NEAREST;
+    g_textureLinear = SDL_GetTextureScaleMode(g_texture, &actualMode) && actualMode == SDL_SCALEMODE_LINEAR;
     g_sourceFormat = format;
     g_stats.textureWidth = width;
     g_stats.textureHeight = height;
@@ -325,7 +347,7 @@ void Verify(const uint16_t* bits, int pitch, int width, int height, const SDL_FR
     };
     // A sharp-bilinear frame blends neighbouring source pixels on purpose: each output channel must then lie between the
     // smallest and largest value of the source pixels around its nearest ones (a linear blend never leaves that range).
-    const int spread = g_stats.sharpMultiple > 1 ? 1 : 0;
+    const int spread = g_stats.sharpMultiple > 1 || g_stats.linearFilter ? 1 : 0;
     auto within = [&](const Nearest& sx, const Nearest& sy, uint32_t o) {
         int lo[3]{255, 255, 255}, hi[3]{0, 0, 0};
         for (int row = std::max(0, sy.first - spread); row <= std::min(height - 1, sy.last + spread); ++row) {
@@ -407,7 +429,7 @@ bool Present(const uint16_t* bits, int pitch, int width, int height, SDL_PixelFo
     const int multiple = ui::SharpMultiple(width, height, ui::ImageRect(width, height, std::max(outW, 1), std::max(outH, 1)));
 #endif
     SDL_Texture* source = g_texture;
-    if (multiple > 1 && g_sharpAllowed && EnsureSharp(multiple, width, height)) {
+    if (g_filter == PresentFilter::Automatic && multiple > 1 && g_sharpAllowed && EnsureSharp(multiple, width, height)) {
         // Nearest into a target of whole multiples, then linear down to the window: even strokes, soft only at the edges.
         SDL_SetRenderTarget(g_renderer, g_sharp);
         SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr);
@@ -415,6 +437,7 @@ bool Present(const uint16_t* bits, int pitch, int width, int height, SDL_PixelFo
         source = g_sharp;
     }
     g_stats.sharpMultiple = source == g_sharp ? multiple : 1;
+    g_stats.linearFilter = source == g_texture && g_textureLinear;
     DrawBackdrop(backdrop, dst);
     SDL_RenderTexture(g_renderer, source, nullptr, &dst);
     if (g_verifyRequested) {

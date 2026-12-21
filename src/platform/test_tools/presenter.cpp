@@ -602,6 +602,8 @@ bool ReadPresenterProbe(const std::string& name, double& out)
         out = static_cast<double>(s.lastBarPixels);
     else if (name == "sdl-sharp")
         out = s.sharpMultiple;
+    else if (name == "sdl-linear")
+        out = s.linearFilter ? 1 : 0;
     else if (name == "sdl-bar-mismatches")
         out = static_cast<double>(s.lastBarMismatches);
     else if (name == "sdl-probe-r")

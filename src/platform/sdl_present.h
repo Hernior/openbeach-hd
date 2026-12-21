@@ -46,6 +46,7 @@ struct SdlPresenterStats {
     unsigned long long presents = 0; // frames presented through SDL
     int textureWidth = 0, textureHeight = 0;
     int sharpMultiple = 1; // last frame: the nearest enlargement before the linear scale to the window (1 = drawn directly)
+    bool linearFilter = false; // the frame was directly sampled with linear filtering
     unsigned verifications = 0; // completed read-back checks (RequestSdlPresentVerify)
     long long lastMismatches = -1; // pixels that differ from the source buffer in the last check
     long long lastPixels = 0;

@@ -17,6 +17,7 @@ await frames 10
 sdl-verify
 await sdl-verified >= 1 5000
 expect sdl-sharp 2
+expect sdl-linear 0
 expect sdl-pixels 1080000
 expect sdl-mismatches 0
 expect sdl-bar-pixels 360000
@@ -26,6 +27,7 @@ await frames 10
 sdl-verify
 await sdl-verified >= 2 5000
 expect sdl-sharp 1
+expect sdl-linear 0
 expect sdl-pixels 480000
 expect sdl-mismatches 0
 quit
