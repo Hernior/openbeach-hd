@@ -4,6 +4,7 @@
 #include "core/pack_path.h"
 #include "game/game/start_settings.h"
 #include "openbeach_icon.gen.h"
+#include "platform/window_placement.h"
 #include "settings_view.h"
 
 #include <SDL3/SDL.h>
@@ -161,10 +162,15 @@ SettingsChoice RunSettingsWindow(const std::string& gameDir)
         // that state to the process's first window, which is this one: the player would only see a taskbar button.
         if (SDL_GetWindowFlags(sdlWindow) & SDL_WINDOW_MINIMIZED) SDL_RestoreWindow(sdlWindow);
         SDL_RaiseWindow(sdlWindow);
-        view::Model window(before);
+        const ui::DisplaySize monitor = platform::DetectedMonitorSize();
+        view::Model window(before, monitor);
         play = RunLoop(renderer, layout, window);
-        if (play && !settings::Save(dir, before, window.Values()))
-            std::fprintf(stderr, "settings window: could not store every setting in %s\n", gameDir.c_str());
+        if (play) {
+            const bool saved = settings::Save(dir, before, window.Values());
+            const bool resolutionSaved = settings::SaveResolution(dir, window.Values().resolution, monitor);
+            if (!saved || !resolutionSaved)
+                std::fprintf(stderr, "settings window: could not store every setting in %s\n", gameDir.c_str());
+        }
     } else {
         std::fprintf(stderr, "settings window: cannot open (%s), starting the game\n", SDL_GetError());
     }

@@ -48,7 +48,7 @@ OBL_TEST_CASE("settings text: every language fits the layout and the font")
     for (unsigned language = 0; language < text_load::kLanguageCount; ++language) {
         const words::Texts& t = words::ForLanguage(language);
         CheckFits(language, "subtitle", t.subtitle, kSubtitleColumns);
-        for (const char* label : {t.language, t.languageHint, t.onlyLanguageHint, t.display, t.switchHint, t.switchHintMac, t.size,
+        for (const char* label : {t.language, t.languageHint, t.onlyLanguageHint, t.display, t.switchHint, t.switchHintMac, t.resolution, t.resolutionHint, t.size,
                      t.sizeHint, t.filter, t.filterHint, t.mouse, t.mouseHint, t.frameCap, t.frameCapHint, t.vsyncHint, t.movie, t.movieHint, t.show, t.showHint})
             CheckFits(language, "label or hint", label, kLabelColumns);
         for (const char* value : {t.window, t.fullscreen, t.on, t.off, t.unlimited, t.matchDisplay, t.filterAuto, t.filterNearest, t.filterLinear,

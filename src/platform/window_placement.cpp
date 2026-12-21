@@ -47,6 +47,11 @@ ui::DisplaySize PrimaryMonitorSize()
     if (width >= 1920 && height > 1080) return {width, height};
     return {1920, 1080};
 #elif defined(_WIN32)
+    // GetMonitorInfo can report DPI-virtualized coordinates before SDL sets up video. Display modes are physical pixels.
+    DEVMODEW mode{};
+    mode.dmSize = sizeof(mode);
+    if (EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &mode))
+        return {static_cast<int>(mode.dmPelsWidth), static_cast<int>(mode.dmPelsHeight)};
     MONITORINFO mi{sizeof(mi)};
     GetMonitorInfoW(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY), &mi);
     return {static_cast<int>(mi.rcMonitor.right - mi.rcMonitor.left), static_cast<int>(mi.rcMonitor.bottom - mi.rcMonitor.top)};
@@ -81,6 +86,17 @@ void PlaceSdlWindow(SDL_Window* window, int x, int y, int width, int height, boo
 }
 
 } // namespace
+
+ui::DisplaySize DetectedMonitorSize()
+{
+#ifdef _WIN32
+    return PrimaryMonitorSize();
+#else
+    const SDL_DisplayID display = SDL_GetPrimaryDisplay();
+    const SDL_DisplayMode* mode = display ? SDL_GetDesktopDisplayMode(display) : nullptr;
+    return mode ? ui::DisplaySize{mode->w, mode->h} : ui::DisplaySize{};
+#endif
+}
 
 void PlaceGameWindow(void* window, int width, int height)
 {

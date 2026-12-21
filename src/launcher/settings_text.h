@@ -16,6 +16,8 @@ struct Texts {
     const char* display;
     const char* switchHint; // Alt+Enter
     const char* switchHintMac; // Option+Return
+    const char* resolution;
+    const char* resolutionHint;
     const char* size;
     const char* sizeHint;
     const char* filter;

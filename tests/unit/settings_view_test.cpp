@@ -117,7 +117,7 @@ OBL_TEST_CASE("settings view: the window is one and a half times the desktop sca
     OBL_CHECK_EQ(view::WindowScale(1.25f, 1920, 1040), 2.0f);
     OBL_CHECK_EQ(view::WindowScale(1.5f, 2560, 1400), 2.5f);
     OBL_CHECK_EQ(view::WindowScale(2.0f, 3840, 2100), 3.0f);
-    OBL_CHECK_EQ(view::WindowScale(2.0f, 1920, 1040), 2.5f); // 3x would not fit
+    OBL_CHECK_EQ(view::WindowScale(2.0f, 1920, 1040), 2.0f); // 2.5x would not fit
     OBL_CHECK_EQ(view::WindowScale(1.0f, 640, 480), 1.0f);
     OBL_CHECK_EQ(view::WindowScale(0.0f, 0, 0), 1.5f);
 }
@@ -155,4 +155,20 @@ OBL_TEST_CASE("settings view: each language draws its own window")
         }
     }
     SDL_DestroySurface(english);
+}
+
+OBL_TEST_CASE("settings view: resolution offers the monitor and compatible sizes")
+{
+    view::Model model(SixLanguages(0), {1920, 1080});
+    OBL_CHECK_EQ(model.Text(view::Resolution).value, std::string("Auto 1920x1080"));
+    model.Change(view::Resolution, -1);
+    OBL_CHECK_EQ(model.Values().resolution, std::string("1920x1080"));
+    model.Change(view::Resolution, 1);
+    OBL_CHECK_EQ(model.Values().resolution, std::string("auto"));
+    model.Change(view::Resolution, 1);
+    OBL_CHECK_EQ(model.Values().resolution, std::string("640x480"));
+    model.Change(view::Display, 1);
+    OBL_CHECK(model.Text(view::Resolution).enabled);
+    OBL_CHECK(!model.Text(view::Size).enabled);
+    OBL_CHECK(!view::Model(SixLanguages(0)).Text(view::Resolution).enabled);
 }

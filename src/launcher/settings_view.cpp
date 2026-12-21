@@ -48,9 +48,8 @@ std::string ScaleName(double scale)
 }
 
 // The settings row of the engine setting it edits (docs/build/settings-window.md).
-constexpr settings::Setting kRowSetting[] = {settings::kSettingCount, settings::Windowed, settings::Scale, settings::PresentFilter,
-        settings::ConfineMouse,
-        settings::MaxFps, settings::VSync, settings::PlayMovie, settings::ShowAtStart};
+constexpr settings::Setting kRowSetting[] = {settings::kSettingCount, settings::Windowed, settings::kSettingCount, settings::Scale,
+        settings::PresentFilter, settings::ConfineMouse, settings::MaxFps, settings::VSync, settings::PlayMovie, settings::ShowAtStart};
 
 void SetColor(SDL_Renderer* renderer, Color color)
 {
@@ -104,7 +103,12 @@ SDL_FRect RowRect(int row)
 
 } // namespace
 
-Model::Model(settings::Values values) : m_values(std::move(values)) {}
+Model::Model(settings::Values values, ui::DisplaySize monitor)
+    : m_values(std::move(values)), m_resolutions(settings::ResolutionChoices(monitor))
+{
+    if (m_resolutions.size() > 1 && std::find(m_resolutions.begin(), m_resolutions.end(), m_values.resolution) == m_resolutions.end())
+        m_values.resolution = "auto";
+}
 
 unsigned Model::TextLanguage() const
 {
@@ -127,6 +131,11 @@ RowText Model::Text(int row) const
 #else
     case Display: return {t.display, t.switchHint, v.windowed ? t.window : t.fullscreen, true};
 #endif
+    case Resolution: {
+        std::string value = m_values.resolution;
+        if (value == "auto") value = m_resolutions.size() > 1 ? "Auto " + m_resolutions.back() : "Auto";
+        return {t.resolution, t.resolutionHint, value, m_resolutions.size() > 1};
+    }
     case Size: return {t.size, t.sizeHint, ScaleName(v.scale), v.windowed};
     case Filter: {
         const char* value = t.filterAuto;
@@ -153,6 +162,12 @@ void Model::Change(int row, int delta)
         const auto at = static_cast<int>(std::find(languages.begin(), languages.end(), m_values.language) - languages.begin());
         const int count = static_cast<int>(languages.size());
         m_values.language = languages[static_cast<size_t>(((at + delta) % count + count) % count)];
+        return;
+    }
+    if (row == Resolution) {
+        const int at = static_cast<int>(std::find(m_resolutions.begin(), m_resolutions.end(), m_values.resolution) - m_resolutions.begin());
+        const int count = static_cast<int>(m_resolutions.size());
+        m_values.resolution = m_resolutions[static_cast<size_t>(((at + delta) % count + count) % count)];
         return;
     }
     // The other rows step through their schema field: the options it offers, plus a value of the file it does not.

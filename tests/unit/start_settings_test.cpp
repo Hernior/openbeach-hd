@@ -177,3 +177,22 @@ OBL_TEST_CASE("start settings: unknown graphics filters fall back to automatic w
     settings::Set(after, settings::PresentFilter, "invalid");
     OBL_CHECK(after.presentFilter == config::PresentFilter::Nearest);
 }
+
+OBL_TEST_CASE("start settings: automatic resolution follows the monitor and manual resolution is saved")
+{
+    test::TempPath dir("obl-start-settings");
+    const fs::path pack = MakePack(dir.path, "en", {"en"});
+    const fs::path main = dir.path / "BeachLife.ini";
+    OBL_REQUIRE(settings::SaveResolution(dir.path, "auto", {1920, 1080}));
+    OBL_CHECK_EQ(ini::ReadInt(main, "Video", "ResWidth", 0), 1920);
+    OBL_CHECK_EQ(ini::ReadInt(main, "Video", "ResHeight", 0), 1080);
+    OBL_CHECK_EQ(settings::Load(dir.path, pack).resolution, std::string("auto"));
+    OBL_REQUIRE(settings::SaveResolution(dir.path, "auto", {2560, 1440}));
+    OBL_CHECK_EQ(ini::ReadInt(main, "Video", "ResWidth", 0), 2560);
+    OBL_REQUIRE(settings::SaveResolution(dir.path, "1280x720", {1920, 1080}));
+    OBL_CHECK_EQ(settings::Load(dir.path, pack).resolution, std::string("1280x720"));
+    OBL_CHECK_EQ(ini::ReadInt(main, "Video", "ResHeight", 0), 720);
+    OBL_CHECK(!settings::SaveResolution(dir.path, "3840x2160", {1920, 1080}));
+    OBL_CHECK(settings::SaveResolution(dir.path, "auto", {}));
+    OBL_CHECK_EQ(settings::Load(dir.path, pack).resolution, std::string("1280x720"));
+}

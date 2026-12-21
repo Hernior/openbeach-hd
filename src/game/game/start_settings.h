@@ -2,6 +2,7 @@
 
 #include "core/config.h"
 #include "core/settings_schema.h"
+#include "game/ui/display_geometry.h"
 
 #include <filesystem>
 #include <string>
@@ -37,6 +38,7 @@ struct Values {
     std::vector<unsigned> languages;
     unsigned language = 0; // what the game will show: the requested language, or its fallback when the pack lacks it
     bool windowed = true;
+    std::string resolution = "auto"; // automatic, or a WxH game buffer size from BeachLife.ini
     double scale = 1.0;
     config::PresentFilter presentFilter = config::PresentFilter::Automatic;
     bool confineMouse = true;
@@ -60,6 +62,11 @@ Values Load(const std::filesystem::path& gameDir, const std::filesystem::path& p
 // is created from DefaultFile() first; BeachLife.ini gets its Version key when it has none, or the game would not read the
 // language. False when a file could not be written.
 bool Save(const std::filesystem::path& gameDir, const Values& before, const Values& after);
+
+// The launcher shows auto plus the supported sizes for the detected monitor.
+std::vector<std::string> ResolutionChoices(ui::DisplaySize monitor);
+// On Play, resolve auto anew and store the actual game buffer size, without changing unrelated settings.
+bool SaveResolution(const std::filesystem::path& gameDir, std::string_view choice, ui::DisplaySize monitor);
 
 // The English name of a settings language index ("English", "French", ...).
 const char* LanguageName(unsigned index);

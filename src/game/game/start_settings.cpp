@@ -8,6 +8,7 @@
 #include "game/tables/text_load.h"
 #include "game/ui/display_geometry.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
@@ -64,7 +65,9 @@ std::string MakeDefaultFile()
             "[Launcher]\r\n"
             "; 1 = show the settings window before the game starts, 0 = start the game at once\r\n"
             "; (OpenBeach --settings shows the window once more)\r\n"
-            "ShowSettings=1\r\n";
+            "ShowSettings=1\r\n"
+            "; 1 = choose the monitor resolution each time Play is pressed, 0 = use the saved game resolution\r\n"
+            "AutoResolution=0\r\n";
     return text;
 }
 
@@ -215,6 +218,13 @@ Values Load(const fs::path& gameDir, const fs::path& pack)
     values.windowed = ReadBool(file, "Display", "Windowed", values.windowed);
     values.confineMouse = ReadBool(file, "Display", "ConfineMouse", values.confineMouse);
     values.scale = ReadScale(file);
+    const fs::path main = gameDir / settings::kIniFileName;
+    if (!ReadBool(file, "Launcher", "AutoResolution", false) &&
+            ini::ReadString(main, settings::kMainSection, "Version", settings::kMissing, settings::kMainBuffer) == settings::kMainVersion) {
+        const int width = ini::ReadInt(main, settings::kVideoSection, "ResWidth", 0);
+        const int height = ini::ReadInt(main, settings::kVideoSection, "ResHeight", 0);
+        if (width >= 640 && height >= 480) values.resolution = std::to_string(width) + "x" + std::to_string(height);
+    }
     const auto filter = config::ParsePresentFilter(ini::ReadString(file, "Display", "PresentFilter", "auto", 64));
     values.presentFilter = filter.value_or(config::PresentFilter::Automatic);
     values.maxFps = ini::ReadInt(file, "Display", "MaxFps", values.maxFps);
@@ -260,6 +270,44 @@ bool Save(const fs::path& gameDir, const Values& before, const Values& after)
         if (ini::ReadString(main, settings::kMainSection, "Version", settings::kMissing, settings::kMainBuffer) != settings::kMainVersion)
             put(main, settings::kMainSection, "Version", settings::kMainVersion);
         put(main, "Language", "Language", std::to_string(after.language));
+    }
+    return written;
+}
+
+std::vector<std::string> ResolutionChoices(ui::DisplaySize monitor)
+{
+    std::vector<std::string> choices{"auto"};
+    if (monitor.cx < 640 || monitor.cy < 480) return choices;
+    for (const auto size : ui::ResolutionListSizes(monitor, ui::ResolutionScheme::Desktop))
+        choices.push_back(std::to_string(size.cx) + "x" + std::to_string(size.cy));
+    return choices;
+}
+
+bool SaveResolution(const fs::path& gameDir, std::string_view choice, ui::DisplaySize monitor)
+{
+    const auto choices = ResolutionChoices(monitor);
+    // No trustworthy monitor size: leave the existing game resolution untouched.
+    if (choices.size() == 1) return true;
+    const auto found = std::find(choices.begin(), choices.end(), choice);
+    if (found == choices.end()) return false;
+    const bool automatic = found == choices.begin();
+    ui::DisplaySize selected = monitor;
+    if (!automatic) {
+        const auto sizes = ui::ResolutionListSizes(monitor, ui::ResolutionScheme::Desktop);
+        selected = sizes[static_cast<size_t>(found - choices.begin() - 1)];
+    }
+    const fs::path file = gameDir / kFileName;
+    const fs::path main = gameDir / settings::kIniFileName;
+    bool written = true;
+    if (ini::ReadString(main, settings::kMainSection, "Version", settings::kMissing, settings::kMainBuffer) != settings::kMainVersion)
+        written &= ini::WriteString(main, settings::kMainSection, "Version", settings::kMainVersion);
+    if (ini::ReadInt(main, settings::kVideoSection, "ResWidth", 0) != selected.cx)
+        written &= ini::WriteString(main, settings::kVideoSection, "ResWidth", std::to_string(selected.cx));
+    if (ini::ReadInt(main, settings::kVideoSection, "ResHeight", 0) != selected.cy)
+        written &= ini::WriteString(main, settings::kVideoSection, "ResHeight", std::to_string(selected.cy));
+    if (written && ReadBool(file, "Launcher", "AutoResolution", false) != automatic) {
+        written &= CreateDefaultFile(file);
+        written &= ini::WriteString(file, "Launcher", "AutoResolution", automatic ? "1" : "0");
     }
     return written;
 }
