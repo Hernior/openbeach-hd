@@ -394,3 +394,31 @@ OBL_TEST_CASE("world_view.extended_wheel_steps_preserve_legacy_ids")
     OBL_CHECK(ui::ZoomMapOffset(350, 12) == 200);
     OBL_CHECK(zoom_levels::Span(301, 11) == 201);
 }
+
+OBL_TEST_CASE("world_view.progressive_zoom_retains_native_ids_and_anchor")
+{
+    OBL_CHECK_EQ(zoom_levels::TransitionLevel(1, 0, 0.0f), 1);
+    OBL_CHECK_EQ(zoom_levels::TransitionLevel(1, 0, 0.5f), 11);
+    OBL_CHECK_EQ(zoom_levels::TransitionLevel(1, 0, 1.0f), 0);
+    OBL_CHECK_EQ(zoom_levels::TransitionLevel(2, 1, 0.5f), 1);
+    OBL_CHECK_EQ(zoom_levels::Step(135, 1, true), 11);
+    OBL_CHECK_EQ(zoom_levels::Step(135, -1, true), 10);
+    OBL_CHECK_EQ(zoom_levels::Span(1920, 135), 1423);
+    Fixture f;
+    struct AnimatedEnv : Env {
+        bool AnimateWheelZoom() { return true; }
+        void SetZoomLevel(int level) { zoom = level; }
+        void SetCameraPos(int x, int y) { g_fixture->view->m_cameraX = x; g_fixture->view->m_cameraY = y; }
+    } env;
+    env.dt = 0.04f;
+    f.view->m_cameraX = 1000;
+    f.view->m_cameraY = 800;
+    OBL_CHECK(ui::RequestWheelZoom(f.state, 1, 120, 240, 400, 120, true));
+    ApplyZoomRequest(f.state, env);
+    OBL_CHECK(zoom_levels::Percent(env.zoom) > 100 && zoom_levels::Percent(env.zoom) < 125);
+    for (int i = 0; i < 4; ++i) ApplyZoomRequest(f.state, env);
+    OBL_CHECK_EQ(env.zoom, 10);
+    OBL_CHECK_EQ(f.view->m_cameraX, 1048);
+    OBL_CHECK_EQ(f.view->m_cameraY, 880);
+    OBL_CHECK_EQ(f.state.m_zoomAnchorLevel, -1);
+}

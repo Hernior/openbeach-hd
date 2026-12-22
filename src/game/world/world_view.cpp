@@ -22,6 +22,7 @@
 #include "game/world/world_state.h"
 #include "game/ui/cursor_types.h"
 #include "core/call_counter.h"
+#include "core/config.h"
 #include "game/world/world_view_logic.h"
 
 #include <algorithm>
@@ -47,6 +48,7 @@ public:
     explicit GameEnv(World& world) : m_world(world), m_view(game::GetContext().view) {}
 
     // zoom
+    bool AnimateWheelZoom() { return config::Get().smoothWheelZoom && config::Get().extendedZoom && !config::Get().headless; }
     int ZoomLevel() { return game::GetRenderer()->m_zoomLevel; }
     uint32_t RenderWidth() { return static_cast<uint32_t>(game::GetRenderer()->m_width); }
     uint32_t RenderHeight() { return static_cast<uint32_t>(game::GetRenderer()->m_height); }

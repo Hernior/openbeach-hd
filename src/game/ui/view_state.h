@@ -26,6 +26,8 @@ struct ViewState {
     int m_zoomRequest = 0; // wanted native or intermediate zoom level (hotkeys, zoom buttons, wheel); the world's update applies it
     int m_zoomAnchorLevel = -1; // only wheel requests have an anchor, in unscaled display pixels
     int m_zoomAnchorX = 0, m_zoomAnchorY = 0;
+    int m_zoomTransitionFrom = -1; // transient animated wheel start; never saved
+    float m_zoomTransitionElapsed = 0.0f;
     int m_zoomWheelRemainder = 0; // signed fractional wheel travel; never saved
 };
 
@@ -35,6 +37,7 @@ inline void RequestCenteredZoom(ViewState& view, int level)
     view.m_zoomRequest = level;
     view.m_zoomAnchorLevel = -1;
     view.m_zoomWheelRemainder = 0;
+    view.m_zoomTransitionFrom = -1;
 }
 
 // Wheel input is in signed units of 120 per notch. Smooth wheels and touchpads must accumulate travel before zooming.
@@ -58,6 +61,8 @@ inline bool RequestWheelZoom(ViewState& view, int current, int wheel, int x, int
     const int level = zoom_levels::Step(from, steps, extended);
     if (level == from) return false;
     if ((level == 0 && steps > 0) || (level == 2 && steps < 0)) view.m_zoomWheelRemainder = 0;
+    view.m_zoomTransitionFrom = -1;
+    view.m_zoomTransitionElapsed = 0.0f;
     view.m_zoomRequest = level;
     view.m_zoomAnchorLevel = level;
     view.m_zoomAnchorX = x;

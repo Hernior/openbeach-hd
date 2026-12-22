@@ -62,3 +62,11 @@ Candidate authoring tools (not yet tested with this engine):
 Check the licenses of software, dependencies, meshes, textures and animations separately before integrating or
 redistributing any output. Do not recreate or distribute original game assets. This is a future research milestone,
 not a requirement or implementation commitment for the current HD release.
+
+## Progressive wheel zoom
+
+Wheel zoom between 100% and 200% eases through 5% presentation steps over about 160 ms. Existing native and
+125/150/175% target IDs stay unchanged; the 50% native mode is still an instant change because its renderer
+uses a different sampling path. The pointer anchor is maintained while the camera remains within map bounds.
+Set `SmoothWheelZoom=0` in [Display] or `OBL_SMOOTH_WHEEL_ZOOM=0` to disable transitions. Scripted runs
+retain instant zoom by default. Verify wheel reversal, rapid notches, camera boundaries, placement and HUD clicks.

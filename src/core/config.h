@@ -99,6 +99,7 @@ struct Settings {
     bool wheelZoom = true; // [Display] WheelZoom: 0 off, 1 normal, 2 precise, 3 fast
     bool hdFonts = true; // Windows outline font, presentation only
     bool sceneFilter = true; // [Display] SceneFilter: selective low-contrast scene smoothing
+    bool smoothWheelZoom = true; // [Display] SmoothWheelZoom: animate the 100-200% wheel range
     bool extendedZoom = true; // presentation-only intermediate wheel levels
     int wheelZoomUnits = 120; // accumulated wheel units per zoom step
     int hudScale = 0; // [Display] HudScale: 0 = automatic, otherwise percentage

@@ -110,6 +110,8 @@ void Load(const Text16& gameDirectory, bool createDefaults)
     if (const auto value = os::GetEnv("OBL_SCENE_FILTER")) g_settings.sceneFilter = *value == "1";
     g_settings.extendedZoom = !os::HasEnv("OBL_SCRIPT") && ini::ReadString(path, "Display", "ExtendedZoom", "1", 64) != "0";
     if (const auto value = os::GetEnv("OBL_EXTENDED_ZOOM")) g_settings.extendedZoom = *value == "1";
+    g_settings.smoothWheelZoom = !os::HasEnv("OBL_SCRIPT") && ReadBool(path, "Display", "SmoothWheelZoom", true);
+    if (const auto value = os::GetEnv("OBL_SMOOTH_WHEEL_ZOOM")) g_settings.smoothWheelZoom = *value == "1";
     if (!wheelMode) OBL_LOG("config: invalid WheelZoom, using normal");
     if (const auto value = os::GetEnv("OBL_WINDOWED")) g_settings.windowed = std::atoi(value->c_str()) != 0;
     if (const auto value = os::GetEnv("OBL_MAXFPS")) g_settings.maxFps = std::atoi(value->c_str());

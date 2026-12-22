@@ -64,6 +64,37 @@ enum class Panel { LoadGame, SaveGame, Options, Music, Build, Scenery };
 template<class Env> void ApplyZoomRequest(ui::ViewState& view, Env& env)
 {
     const int current = env.ZoomLevel();
+    // Intermediate native-scale frames are presentation-only. Scripted runs retain instant zoom.
+    if constexpr (requires { env.AnimateWheelZoom(); }) {
+        if (env.AnimateWheelZoom() && view.m_zoomAnchorLevel == view.m_zoomRequest &&
+                zoom_levels::Percent(current) >= 100 && zoom_levels::Percent(view.m_zoomRequest) >= 100 &&
+                current != view.m_zoomRequest) {
+            if (view.m_zoomTransitionFrom < 0) {
+                view.m_zoomTransitionFrom = current;
+                view.m_zoomTransitionElapsed = 0.0f;
+            }
+            const float dt = env.FrameDelta();
+            view.m_zoomTransitionElapsed += dt > 0.0f ? std::min(dt, 0.20f) : 0.0f;
+            constexpr float duration = 0.16f;
+            const int next = zoom_levels::TransitionLevel(view.m_zoomTransitionFrom, view.m_zoomRequest,
+                    view.m_zoomTransitionElapsed / duration);
+            if (next != current) {
+                // Camera coordinates are even; using even inverse offsets avoids cumulative rounding drift.
+                const auto offset = [](int pixel, int level) { return ui::ZoomMapOffset(pixel, level) & ~1; };
+                const int x = env.CameraX() + offset(view.m_zoomAnchorX, current) - offset(view.m_zoomAnchorX, next);
+                const int y = env.CameraY() + offset(view.m_zoomAnchorY, current) - offset(view.m_zoomAnchorY, next);
+                env.SetZoomLevel(next);
+                if (next == view.m_zoomRequest) env.RandomizeRainDrops();
+                env.SetCameraPos(x, y);
+            }
+            if (next == view.m_zoomRequest) {
+                view.m_zoomAnchorLevel = -1;
+                view.m_zoomTransitionFrom = -1;
+            }
+            return;
+        }
+    }
+    view.m_zoomTransitionFrom = -1;
     const bool anchored = view.m_zoomAnchorLevel >= 0 && view.m_zoomAnchorLevel == view.m_zoomRequest;
     view.m_zoomAnchorLevel = -1; // one-shot: a later request must not inherit the wheel position
     if (view.m_zoomRequest == current) return;
