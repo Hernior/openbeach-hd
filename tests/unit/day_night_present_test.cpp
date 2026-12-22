@@ -400,3 +400,22 @@ OBL_TEST_CASE("scene detail: vector lanes and reused spans match scalar across h
         }
     }
 }
+
+OBL_TEST_CASE("day_night.flat_light_blocks_match_direct_tones")
+{
+    std::array<uint32_t, 34> scene{};
+    std::array<uint8_t, 34> light{};
+    std::vector<uint16_t> tones(32768);
+    for (unsigned i = 0; i < tones.size(); ++i) tones[i] = static_cast<uint16_t>(i * 31);
+    for (unsigned i = 0; i < scene.size(); ++i) scene[i] = i * 997;
+    light.fill(255);
+    light[32] = 2;
+    for (bool rgb555 : {false, true}) {
+        Frame frame{34, 1, 0, rgb555, false, scene.data(), light.data(), tones.data()};
+        std::array<uint8_t, 68> a{}, b{};
+        Present(Variant::Lightmap, frame, a.data(), 68);
+        frame.smoothLighting = true;
+        Present(Variant::Lightmap, frame, b.data(), 68);
+        OBL_CHECK(a == b);
+    }
+}
