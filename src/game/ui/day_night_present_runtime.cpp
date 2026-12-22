@@ -63,6 +63,7 @@ Plan MakePlan(const Renderer* renderer)
     f.rgb555 = renderer->m_rgb555 == 1;
     f.doubled = renderer->m_zoomLevel == 0;
     f.zoomFilter = config::Get().zoomFilter;
+    f.smoothLighting = config::Get().hdEffects && config::Get().sceneFilter && f.zoomFilter == zoom_filter::Mode::Adaptive;
     f.scene = renderer->m_workBuffer;
     f.light = renderer->m_lightBuffer;
     f.tones = &game::GetWeather()->m_toneTables[0][0];

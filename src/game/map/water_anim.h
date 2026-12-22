@@ -15,6 +15,9 @@ constexpr double kFramesPerSecond = 7.5;
 // Frame shown at `seconds` of game time: trunc(seconds * 7.5) % 15 (the multiply is exact in double). Negative or non-finite
 // times give a negative result, which Update ignores.
 int FrameAt(float seconds);
+// Decode the next mask separately; the legacy current-frame state is never changed by interpolation.
+void DecodeMask(const ui::WaterAnim& anim, int frame, uint8_t* out);
+int BlendWeight(float seconds);
 
 // The object is not zeroed, only the four fields below.
 void Construct(ui::WaterAnim& anim);

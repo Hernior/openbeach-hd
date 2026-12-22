@@ -106,6 +106,7 @@ struct Settings {
     zoom_filter::Mode zoomFilter = zoom_filter::Mode::Adaptive; // [Display] ZoomFilter: enlarged world and fractional UI filter
     bool wheelZoom = true; // [Display] WheelZoom: 0 off, 1 normal, 2 precise, 3 fast
     bool hdFonts = true; // Windows outline font, presentation only
+    bool hdEffects = true; // [Display] HdEffects: smoother sea sparkle and subtle light gradients
     bool sceneFilter = true; // [Display] SceneFilter: selective low-contrast scene smoothing
     bool smoothWheelZoom = true; // [Display] SmoothWheelZoom: animate the 100-200% wheel range
     bool extendedZoom = true; // presentation-only intermediate wheel levels

@@ -37,6 +37,28 @@ template<bool k555> uint16_t Blend(const Tone& a, const Tone& b)
     return static_cast<uint16_t>(red + blue + green);
 }
 
+// Ease one- or two-level light transitions on similar surface colours. Use the centre pixel's colour
+// for every tone lookup so no texture or shadow outline is copied across an edge.
+template<bool k555> uint16_t SmoothLit(const Frame& f, const uint32_t* src, const uint8_t* light, int x, int width, int bias)
+{
+    const uint16_t color = static_cast<uint16_t>(src[x]);
+    const int level = light[x + bias];
+    const uint16_t center = Lookup<k555>(f.tones, color, static_cast<uint16_t>(level << 7)).Sum();
+    uint16_t nearby[2]{};
+    int count = 0;
+    for (int step : {-1, 1}) {
+        const int n = x + step;
+        if (n < 0 || n >= width) continue;
+        const int diff = std::abs(static_cast<int>(light[n + bias]) - level);
+        if (diff == 0 || diff > 2 || !zoom_filter::Near<k555>(color, static_cast<uint16_t>(src[n]))) continue;
+        const uint16_t tone = Lookup<k555>(f.tones, color, static_cast<uint16_t>(light[n + bias] << 7)).Sum();
+        if (zoom_filter::Near<k555>(center, tone)) nearby[count++] = tone;
+    }
+    if (!count) return center;
+    const uint16_t target = count == 2 ? zoom_filter::Blend<k555>(nearby[0], nearby[1], 50) : nearby[0];
+    return zoom_filter::Blend<k555>(center, target, 35);
+}
+
 inline void Store(uint8_t* row, int pixel, uint16_t value)
 {
     std::memcpy(row + pixel * 2, &value, 2);
@@ -107,7 +129,8 @@ template<bool k555> void PresentFiltered(const Frame& f, const uint8_t* shimmer,
             int index = x;
             if (shimmer) index += shimmer[shimmerRow + ((x - halfWidth) & 0x1f)];
             const uint16_t shift = useLight ? static_cast<uint16_t>(lightRow[x + 1] << 7) : 0;
-            out[x] = Lookup<k555>(f.tones, Color(src + index), shift).Sum();
+            out[x] = useLight && f.smoothLighting ? SmoothLit<k555>(f, src, lightRow, x, halfWidth, 1)
+                                                    : Lookup<k555>(f.tones, Color(src + index), shift).Sum();
         }
         if (shimmer) {
             shimmerRow += kShimmerRowBytes;
@@ -135,8 +158,13 @@ template<bool k555> void PresentScaled(const Frame& f, const uint8_t* shimmer, b
             }
             const uint16_t firstShift = useLight ? static_cast<uint16_t>(lightRow[x] << 7) : 0;
             const uint16_t secondShift = useLight ? static_cast<uint16_t>(lightRow[x + 1] << 7) : 0;
-            Store(out, x, Lookup<k555>(f.tones, Color(src + first), firstShift).Sum());
-            Store(out, x + 1, Lookup<k555>(f.tones, Color(src + second), secondShift).Sum());
+            if (useLight && f.smoothLighting) {
+                Store(out, x, SmoothLit<k555>(f, src, lightRow, x, f.width, 0));
+                Store(out, x + 1, SmoothLit<k555>(f, src, lightRow, x + 1, f.width, 0));
+            } else {
+                Store(out, x, Lookup<k555>(f.tones, Color(src + first), firstShift).Sum());
+                Store(out, x + 1, Lookup<k555>(f.tones, Color(src + second), secondShift).Sum());
+            }
         }
         if (shimmer) {
             shimmerRow += kShimmerRowBytes;

@@ -822,3 +822,24 @@ OBL_TEST_CASE("blit.shadow_scaled_2x_matches_1x_normal_and_zoom")
     ShadowScaled(dst2x.data(), runs2x, {8, 2, 2, 8, 4, 0, 0, 4, 2}, 0x0400, masks, true, 2.0);
     OBL_CHECK(dst2x == dst1x);
 }
+
+OBL_TEST_CASE("blit.smooth_water_blends_only_sparkle_and_keeps_land")
+{
+    const uint32_t src[]{0x00004210, 0x00014210, 0x00004210, 0x00004210};
+    const uint8_t mask[]{1, 1, 0, 0}, next[]{0, 0, 1, 0};
+    uint32_t dst[4]{}, legacy[4]{};
+    const WaterRect rect{4, 0, 0, 4, 1, 4, 0, 0};
+    const Masks masks{0x7bde, 0x739c};
+    const WaterColors colors{0x1ce7, 0x3def, 0x5ad6};
+    Water(legacy, src, mask, rect, masks, colors, false);
+    WaterSmooth(dst, src, mask, next, rect, masks, colors, false, true, 0);
+    for (int i = 0; i < 4; ++i) OBL_CHECK_EQ(dst[i], legacy[i]);
+    WaterSmooth(dst, src, mask, next, rect, masks, colors, false, true, 50);
+    OBL_CHECK(dst[0] > src[0] && dst[0] < legacy[0]);
+    OBL_CHECK_EQ(dst[1], src[1]);
+    OBL_CHECK_EQ(dst[2], dst[0]);
+    OBL_CHECK_EQ(dst[3], src[3]);
+    Water(legacy, src, next, rect, masks, colors, false);
+    WaterSmooth(dst, src, mask, next, rect, masks, colors, false, true, 100);
+    for (int i = 0; i < 4; ++i) OBL_CHECK_EQ(dst[i], legacy[i]);
+}

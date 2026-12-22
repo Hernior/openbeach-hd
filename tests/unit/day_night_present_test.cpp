@@ -342,3 +342,29 @@ OBL_TEST_CASE("presenter.backend_selection_rejects_unknown_drivers")
     OBL_CHECK(obl::config::ValidRendererBackend("software"));
     OBL_CHECK(!obl::config::ValidRendererBackend("invalid"));
 }
+
+OBL_TEST_CASE("day-night: HD lighting eases subtle transitions but leaves hard edges")
+{
+    Tones tones(true);
+    // The second tone is two five-bit levels darker per channel, a gentle light transition.
+    for (int i = 0; i < 32; ++i) {
+        const int v = std::max(0, i - 2);
+        tones.words[128 + i] = static_cast<uint16_t>(v << 10);
+        tones.words[128 + 32 + i] = static_cast<uint16_t>(v << 5);
+        tones.words[128 + 64 + i] = static_cast<uint16_t>(v);
+    }
+    Scene scene(4, 1);
+    for (int i = 0; i < 4; ++i) scene.Base()[i] = 0x4210;
+    const uint8_t light[4]{0, 1, 1, 0};
+    auto f = MakeFrame(scene, tones, true, false);
+    f.light = light;
+    std::vector<uint8_t> out(8), legacy(8);
+    Present(Variant::Lightmap, f, legacy.data(), 8);
+    f.smoothLighting = true;
+    Present(Variant::Lightmap, f, out.data(), 8);
+    OBL_CHECK(Out(out, 0, 0, 8) < Out(legacy, 0, 0, 8));
+    OBL_CHECK(Out(out, 1, 0, 8) > Out(legacy, 1, 0, 8));
+    scene.Base()[1] = 0x001f;
+    Present(Variant::Lightmap, f, out.data(), 8);
+    OBL_CHECK_EQ(Out(out, 0, 0, 8), Out(legacy, 0, 0, 8));
+}

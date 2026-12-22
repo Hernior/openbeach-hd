@@ -31,6 +31,7 @@ struct Frame {
     const uint16_t* tones = nullptr; // the weather tone tables
     const uint8_t* shimmer = nullptr; // kShimmerBytes (NormalWeather only)
     zoom_filter::Mode zoomFilter = zoom_filter::Mode::Legacy; // only used when doubled
+    bool smoothLighting = false; // edge-aware interpolation of nearby light levels
 };
 
 // Writes the presented rows into `dest` (`pitchBytes` per row). Reads one pixel left of each row start but the first and up to 255

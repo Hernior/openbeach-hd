@@ -1,6 +1,8 @@
 #include "game/map/water_anim.h"
 
 #include "core/call_counter.h"
+#include "core/config.h"
+#include "game/game/game_accessors.h"
 #include "core/log.h"
 #include "game/game/diagnostics.h"
 #include "game/map/grid_lifecycle.h"
@@ -10,6 +12,7 @@
 #include "game/ui/renderer_api.h"
 
 #include <cstdint>
+#include <array>
 #include <string>
 #include <vector>
 
@@ -21,6 +24,16 @@ namespace {
 using ui::Renderer;
 using ui::RendererImage; // the static 128x128 water image; the sea draw re-points m_pixels at each block
 using ui::WaterAnim;
+
+std::array<uint8_t, 65536> g_nextMask{};
+const WaterAnim* g_nextOwner = nullptr;
+int g_nextFrame = -1, g_blendWeight = 0;
+
+bool SmoothSea()
+{
+    const auto& settings = config::Get();
+    return settings.hdEffects && settings.sceneFilter && settings.zoomFilter == zoom_filter::Mode::Adaptive;
+}
 
 // `tests/water_anim.txt` reads these: the goldens are optional, the counts show the sea was updated and drawn.
 test::CallCounter g_updateCalls("map.water-update");
@@ -40,6 +53,8 @@ uint32_t LoadSheet(WaterAnim* anim, const char* path)
         return 0;
     }
     water_anim::LoadSheet(*anim, sheet.data(), kHeap);
+    g_nextOwner = nullptr;
+    g_nextFrame = -1;
     return 1;
 }
 
@@ -98,7 +113,19 @@ uint32_t ui::renderer::LoadWaterAnim(void* target, const char* path)
 void ui::renderer::UpdateWaterAnim(void* target, float seconds)
 {
     g_updateCalls.Count();
-    water_anim::Update(*static_cast<Renderer*>(target)->m_waterAnim, seconds);
+    auto& anim = *static_cast<Renderer*>(target)->m_waterAnim;
+    water_anim::Update(anim, seconds);
+    g_blendWeight = 0;
+    if (SmoothSea() && anim.m_loaded && anim.m_enabled && seconds >= 0.0f && anim.m_lastFrame >= 0) {
+        const int next = (anim.m_lastFrame + 1) % water_anim::kFrames;
+        if (g_nextOwner != &anim || g_nextFrame != next) {
+            g_nextMask.fill(0);
+            water_anim::DecodeMask(anim, next, g_nextMask.data());
+            g_nextOwner = &anim;
+            g_nextFrame = next;
+        }
+        g_blendWeight = water_anim::BlendWeight(seconds);
+    }
 }
 
 void ui::renderer::SetSeaEffects(void* target, uint32_t enabled)
@@ -110,7 +137,19 @@ void ui::renderer::DrawWaterBlock(void* target, int column, int row, int* pos, u
 {
     g_drawCalls.Count();
     auto* view = static_cast<Renderer*>(target);
-    ExecuteBlock(PlanBlock(view, column, row, pos, rect, static_cast<RendererImage*>(image), useMask), view->m_workBuffer);
+    const auto plan = PlanBlock(view, column, row, pos, rect, static_cast<RendererImage*>(image), useMask);
+    if (plan.draws && plan.mask && g_nextOwner == view->m_waterAnim && g_blendWeight > 0 && SmoothSea()) {
+        const size_t offset = (static_cast<size_t>(row & 1) << 15) | ((column & 1) ? 0x4000u : 0u);
+        blit::WaterSmooth(view->m_workBuffer, plan.source, plan.mask, g_nextMask.data() + offset,
+                {plan.sourcePitch, static_cast<uint32_t>(plan.left), static_cast<uint32_t>(plan.top),
+                        static_cast<uint32_t>(plan.right - plan.left), static_cast<uint32_t>(plan.bottom - plan.top),
+                        plan.destPitch, plan.x, plan.y},
+                {game::GetBlitHalfMask(), game::GetBlitQuarterMask()},
+                {game::GetBlitWaterQuarterWhite(), game::GetBlitWaterHalfWhite(), game::GetBlitWaterThreeQuarterWhite()},
+                plan.half, view->m_rgb555 != 0, g_blendWeight);
+    } else {
+        ExecuteBlock(plan, view->m_workBuffer);
+    }
 }
 
 } // namespace obl::ui

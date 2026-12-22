@@ -14,6 +14,10 @@ with defaults and comments when it is missing; the [settings window](settings-wi
 | `[Display] MenuScale` | inherit | `OBL_MENU_SCALE` | dialogs and tooltips: inherit HUD preference, auto, or a separate scaling percentage |
 | `[Display] HdFonts` | 1 | `OBL_HD_FONTS` | render eligible UI text with the installed outline font on Windows |
 | `[Display] SceneFilter` | 1 | `OBL_SCENE_FILTER` | apply the optional scene detail filter with Adaptive zoom quality |
+| `[Display] SmoothWheelZoom` | 1 | `OBL_SMOOTH_WHEEL_ZOOM` | ease wheel zoom from 100% to 200%; scripted runs are instant by default |
+| `[Display] ShowFps` | 0 | `OBL_SHOW_FPS` | in-game FPS, frame interval and CPU render time; also selectable in the launcher |
+| `[Display] RendererBackend` | auto | `OBL_RENDERER_BACKEND` | select an SDL presentation driver, with hardware/automatic/software fallback |
+| `[Display] HdEffects` | 1 | `OBL_HD_EFFECTS` | crossfade water sparkle and smooth subtle light transitions with adaptive SceneFilter quality |
 | `[Display] ZoomFilter` | adaptive | `OBL_ZOOM_FILTER` | enlarged world and fractional UI filter: adaptive edge-aware scaling, nearest full pixels, or legacy rendering ([details](hd-hud-scale.md#map-zoom-quality)) |
 | `[Display] WheelZoom` | 1 | `OBL_WHEEL_ZOOM` | map wheel sensitivity outside GUI panels: 0 off, 1 normal, 2 precise (two notches per step), 3 fast (half notch per step) |
 | `[Display] ExtendedZoom` | 1 | `OBL_EXTENDED_ZOOM` | intermediate wheel zoom at 125, 150 and 175%; scripted runs default to 0 |

@@ -87,3 +87,13 @@ or `OBL_RENDERER_BACKEND` override selects a driver (for example `direct3d11`, `
 The default is `auto`; unsupported hardware requests fall back to SDL automatic selection and then software.
 The startup log records the actual backend. Compare identical scenes at native and fractional window scales.
 This optimizes the existing GPU presentation path; the world and UI rasterization remain CPU-based.
+
+## HD water and lighting effects
+
+With adaptive filtering and SceneFilter enabled, the sea's existing binary sparkle masks crossfade to the next
+animation frame, instead of switching abruptly. The original land/depth mask and sea-effects toggle still apply.
+Subtle one- or two-level light transitions on similar surface colours are interpolated in the day/night presentation
+pass; hard colour and light boundaries remain intact. No lights, shadows, textures or simulation data are created or
+changed. Disable both additions via `HdEffects=0` under [Display] or `OBL_HD_EFFECTS=0`.
+Scripted runs keep the legacy effects unless explicitly enabled. Verify daytime, night, sea effects disabled,
+coastlines, all zoom levels and the Quality preset on Windows.

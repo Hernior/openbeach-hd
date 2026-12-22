@@ -115,6 +115,8 @@ void Load(const Text16& gameDirectory, bool createDefaults)
     g_settings.wheelZoom = g_settings.wheelZoomUnits != 0;
     g_settings.hdFonts = !os::HasEnv("OBL_SCRIPT") && ReadBool(path, "Display", "HdFonts", true);
     if (const auto value = os::GetEnv("OBL_HD_FONTS")) g_settings.hdFonts = *value == "1";
+    g_settings.hdEffects = !os::HasEnv("OBL_SCRIPT") && ReadBool(path, "Display", "HdEffects", true);
+    if (const auto value = os::GetEnv("OBL_HD_EFFECTS")) g_settings.hdEffects = *value == "1";
     g_settings.sceneFilter = !os::HasEnv("OBL_SCRIPT") && ReadBool(path, "Display", "SceneFilter", true);
     if (const auto value = os::GetEnv("OBL_SCENE_FILTER")) g_settings.sceneFilter = *value == "1";
     g_settings.extendedZoom = !os::HasEnv("OBL_SCRIPT") && ini::ReadString(path, "Display", "ExtendedZoom", "1", 64) != "0";
