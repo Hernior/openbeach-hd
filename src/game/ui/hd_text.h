@@ -1,0 +1,140 @@
+#pragma once
+
+#include "core/zoom_filter.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <utility>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+// The native widget coordinates and advances remain authoritative. A scalable glyph is painted into the native cache
+// as a fallback, then replayed at the final panel size if the cached pixels have not been changed by another widget.
+namespace obl::hd_text {
+
+constexpr int kOversample = 4;
+struct Mask {
+    int width = 0, height = 0;
+    std::vector<uint8_t> alpha;
+};
+using MaskPtr = std::shared_ptr<const Mask>;
+MaskPtr Rasterize(unsigned codepoint, int width, int height, bool bold);
+
+struct Stamp {
+    int x = 0, y = 0, width = 0, height = 0;
+    uint16_t color = 0;
+    MaskPtr mask;
+    std::vector<uint16_t> before, after;
+};
+
+inline std::vector<uint16_t> Read(const uint16_t* pixels, int pitch, const Stamp& s)
+{
+    std::vector<uint16_t> result;
+    result.reserve(static_cast<size_t>(s.width) * s.height);
+    for (int y = 0; y < s.height; ++y)
+        result.insert(result.end(), pixels + (s.y + y) * pitch + s.x, pixels + (s.y + y) * pitch + s.x + s.width);
+    return result;
+}
+
+inline bool Matches(const uint16_t* pixels, int pitch, const Stamp& s)
+{
+    for (int y = 0; y < s.height; ++y)
+        if (!std::equal(s.after.begin() + y * s.width, s.after.begin() + (y + 1) * s.width,
+                    pixels + (s.y + y) * pitch + s.x))
+            return false;
+    return true;
+}
+
+inline bool Fits(const Stamp& s, int width, int height)
+{
+    return s.x >= 0 && s.y >= 0 && s.width > 0 && s.height > 0 && s.x <= width - s.width && s.y <= height - s.height;
+}
+
+inline bool Overlaps(const Stamp& a, const Stamp& b)
+{
+    return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+inline void Restore(uint16_t* pixels, int pitch, const Stamp& s)
+{
+    for (int y = 0; y < s.height; ++y)
+        std::copy_n(s.before.data() + y * s.width, s.width, pixels + (s.y + y) * pitch + s.x);
+}
+
+// The mask is rasterized at four times the native cell size, so even a 250% UI is sampled from a larger source.
+inline int Coverage(const Mask& mask, int x, int y, int width, int height)
+{
+    const int l = x * mask.width / width, t = y * mask.height / height;
+    const int r = std::min(mask.width, std::max(l + 1, (x + 1) * mask.width / width));
+    const int b = std::min(mask.height, std::max(t + 1, (y + 1) * mask.height / height));
+    int sum = 0;
+    for (int yy = t; yy < b; ++yy)
+        for (int xx = l; xx < r; ++xx) sum += mask.alpha[yy * mask.width + xx];
+    return (sum * 100 + (r - l) * (b - t) * 127) / ((r - l) * (b - t) * 255);
+}
+
+inline void Paint(const Stamp& s, uint16_t* dst, int pitch, int screenWidth, int screenHeight, int left, int top, int width, int height,
+        bool rgb555, bool keyed = false, uint16_t key = 0)
+{
+    if (!dst || !s.mask || width <= 0 || height <= 0) return;
+    for (int y = std::max(0, top); y < std::min(screenHeight, top + height); ++y)
+        for (int x = std::max(0, left); x < std::min(screenWidth, left + width); ++x) {
+            const int alpha = Coverage(*s.mask, x - left, y - top, width, height);
+            if (alpha == 0) continue;
+            auto& pixel = dst[y * pitch + x];
+            if (keyed && pixel == key) {
+                if (alpha >= 50) pixel = s.color;
+            } else {
+                const uint16_t mixed = rgb555 ? zoom_filter::Blend<true>(pixel, s.color, alpha)
+                                              : zoom_filter::Blend<false>(pixel, s.color, alpha);
+                // A blended pixel must not accidentally become the transparent colour key.
+                pixel = keyed && mixed == key ? s.color : mixed;
+            }
+        }
+}
+
+// Remove an existing identical native stamp before drawing it again, so static text does not accumulate in its own background.
+inline void Begin(std::vector<Stamp>& stamps, Stamp& s, uint16_t* pixels, int pitch)
+{
+    for (auto it = stamps.begin(); it != stamps.end(); ++it) {
+        if (it->x == s.x && it->y == s.y && it->width == s.width && it->height == s.height && Matches(pixels, pitch, *it)) {
+            Restore(pixels, pitch, *it);
+            stamps.erase(it);
+            break;
+        }
+    }
+    s.before = Read(pixels, pitch, s);
+}
+
+inline void End(std::vector<Stamp>& stamps, Stamp s, const uint16_t* pixels, int pitch)
+{
+    s.after = Read(pixels, pitch, s);
+    std::erase_if(stamps, [&](const Stamp& other) { return Overlaps(other, s); });
+    if (stamps.size() < 8192) stamps.push_back(std::move(s));
+}
+
+inline void Copy(std::vector<Stamp>& dst, const std::vector<Stamp>& src, int width, int height, int dx, int dy)
+{
+    for (const auto& s : src)
+        if (Fits(s, width, height)) {
+            dst.push_back(s);
+            dst.back().x += dx;
+            dst.back().y += dy;
+        }
+}
+
+// Works only on a disposable compositing layer. If another widget painted across a glyph, keep the native pixels.
+inline std::vector<const Stamp*> Prepare(const std::vector<Stamp>& stamps, uint16_t* pixels, int pitch, int width, int height)
+{
+    std::vector<const Stamp*> ready;
+    for (auto it = stamps.rbegin(); it != stamps.rend(); ++it) {
+        if (!Fits(*it, width, height) || !Matches(pixels, pitch, *it)) continue;
+        if (std::any_of(ready.begin(), ready.end(), [&](const Stamp* s) { return Overlaps(*s, *it); })) continue;
+        Restore(pixels, pitch, *it);
+        ready.push_back(&*it);
+    }
+    return ready;
+}
+
+} // namespace obl::hd_text

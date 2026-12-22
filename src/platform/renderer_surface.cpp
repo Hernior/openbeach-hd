@@ -58,6 +58,7 @@ void SetOrigin(Renderer& r, int index, int x, int y)
 bool Clear(Renderer& r, int index)
 {
     RendererSurface* surface = SurfaceAt(r, index);
+    surface->m_hdText.clear();
     if (surface->m_cleared) return false;
     const size_t count = static_cast<size_t>(static_cast<uint32_t>(surface->m_pitch) >> 1) * static_cast<uint32_t>(surface->m_height);
     renderer_ops::ClearRows(surface->m_bits, count, r.m_greenMask);
@@ -113,6 +114,7 @@ bool BlitSurfaceRect(Renderer& r, const int* dstXY, const int* rect, int source)
 // AllocSurface: a fresh pixel block of w * h * 2 bytes owned by the record (the flags are ignored).
 void Alloc(RendererSurface& record, int width, int height)
 {
+    record.m_hdText.clear();
     record.m_bits = static_cast<uint16_t*>(::operator new(renderer_ops::SurfaceBlockBytes(width, height)));
     record.m_width = width;
     record.m_height = height;
@@ -146,6 +148,7 @@ void Release(Renderer& r, int index)
     if (!record->m_inUse) return;
     ::operator delete(record->m_bits);
     record->m_bits = nullptr;
+    record->m_hdText.clear();
     record->m_inUse = 0;
     record->m_width = 0;
     record->m_height = 0;
@@ -232,7 +235,7 @@ uint16_t* GetBackBufferBitsImpl(Renderer* r)
     return GetBits(*r);
 }
 
-int CreateSurfaceImpl(Renderer* r, int width, int height, int flags)
+int CreateSurfaceImpl(Renderer* r, int width, int height, int /*flags*/)
 {
     return Create(*r, width, height);
 }

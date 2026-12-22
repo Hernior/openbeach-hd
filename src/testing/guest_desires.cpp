@@ -727,7 +727,7 @@ bool CheckLeaveResort(object::Guest* guest)
     ++g_leave.branch[unhappy ? 0 : (souvenirs ? 1 : 2)];
     bool leaves = unhappy || souvenirs;
     Expect(g_leave, "message", leaves ? Posted(MT_STATECHANGE, 0, 0x29) : g_post.count == 0, guest);
-    Expect(g_leave, "result", (result & 0xff) == (leaves ? 1u : 0u), guest);
+    Expect(g_leave, "result", result == leaves, guest);
     if (unhappy) Expect(g_leave, "leaving early", guest->m_leavingEarly == 1, guest);
     if (!leaves) {
         Expect(g_leave, "souvenir flag", guest->m_souvenirsDecided == (due ? 1 : 0), guest);
@@ -1139,7 +1139,7 @@ bool StartStomachIllness(object::Guest* guest)
     g_post.guest = nullptr;
     ++g_badGuts.calls;
     ++g_badGuts.branch[ill ? 1 : 0];
-    Expect(g_badGuts, "result", (result & 0xff) == (ill ? 1u : 0u), guest);
+    Expect(g_badGuts, "result", result == ill, guest);
     if (!ill) {
         Expect(g_badGuts, "healthy: nothing changes",
                 g_post.logged == 0 && guest->m_walkpoints[0][0] == before[0] && guest->m_walkpoints[0][1] == before[1] &&

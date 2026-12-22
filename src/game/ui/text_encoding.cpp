@@ -38,6 +38,8 @@ const Char16* EncodedText(const void* renderer, const Char16* text, Text16& enco
     return encoded.c_str();
 }
 
+bool PolishBitmapFont(const void* font) { return g_polishFonts.contains(font); }
+
 void TrackBitmapFont(const void* font, const char* name)
 {
     if (name && std::strstr(name, "Pol"))

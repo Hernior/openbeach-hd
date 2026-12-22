@@ -100,6 +100,8 @@ void Load(const Text16& gameDirectory, bool createDefaults)
     const auto wheelMode = ParseWheelZoomMode(wheel);
     g_settings.wheelZoomUnits = WheelZoomUnits(wheelMode.value_or(WheelZoomMode::Normal));
     g_settings.wheelZoom = g_settings.wheelZoomUnits != 0;
+    g_settings.hdFonts = !os::HasEnv("OBL_SCRIPT") && ReadBool(path, "Display", "HdFonts", true);
+    if (const auto value = os::GetEnv("OBL_HD_FONTS")) g_settings.hdFonts = *value == "1";
     g_settings.extendedZoom = !os::HasEnv("OBL_SCRIPT") && ini::ReadString(path, "Display", "ExtendedZoom", "1", 64) != "0";
     if (const auto value = os::GetEnv("OBL_EXTENDED_ZOOM")) g_settings.extendedZoom = *value == "1";
     if (!wheelMode) OBL_LOG("config: invalid WheelZoom, using normal");

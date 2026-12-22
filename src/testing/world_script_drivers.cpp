@@ -294,7 +294,7 @@ void Drive(int rounds)
         }
         int32_t out[2];
         for (int key : plainKeys) ReadScriptValueEntry(world, out, key, reinterpret_cast<int32_t*>(0x12345678));
-        for (int key : unlistedKeys) ReadScriptValueEntry(world, out, key, reinterpret_cast<int32_t*>(0xcafe0000 + round));
+        for (int key : unlistedKeys) ReadScriptValueEntry(world, out, key, reinterpret_cast<int32_t*>(static_cast<uintptr_t>(0xcafe0000u + round)));
         for (int n = 0; n < 34; ++n) {
             int32_t index = n;
             ReadScriptValueEntry(world, out, 0xbc, &index);

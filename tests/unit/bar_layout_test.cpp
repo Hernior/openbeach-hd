@@ -1,4 +1,5 @@
 #include "game/ui/bar_layout.h"
+#include "game/ui/hd_text.h"
 #include "game/ui/gui_script.h"
 
 #include "unit_test.h"
@@ -102,13 +103,13 @@ OBL_TEST_CASE("bar_layout.hud_scale_geometry_and_input")
     const Restore restore;
     bar::HudScale() = 0;
     const auto hud = bar::Hud(1920, 1080);
-    OBL_CHECK(hud.percent == 150 && hud.nativeWidth == 1280 && hud.scaledHeight == 141);
+    OBL_CHECK(hud.percent == 175 && hud.nativeWidth == 1097 && hud.scaledHeight == 165);
     OBL_CHECK(bar::Hud(2560, 1440).percent == 200);
     OBL_CHECK(bar::Hud(800, 600).percent == 100);
     OBL_CHECK(bar::Hud(1024, 1080).percent == 125);
     int x = 150, y = hud.Top() + 30;
     bar::ToBar(x, y, hud);
-    OBL_CHECK(x == 100 && y == hud.NativeTop() + 20);
+    OBL_CHECK(x == 85 && y == hud.NativeTop() + 17);
     x = 150;
     y = hud.Top() - 1;
     bar::ToBar(x, y, hud);
@@ -118,7 +119,7 @@ OBL_TEST_CASE("bar_layout.hud_scale_geometry_and_input")
     x = 165;
     y = hud.Top() + 20;
     bar::ToBar(x, y, hud);
-    OBL_CHECK(x == 100 && y == hud.NativeTop() + 20);
+    OBL_CHECK(x == 85 && y == hud.NativeTop() + 17);
 }
 
 OBL_TEST_CASE("bar_layout.hud_scale_keyed_pixels")
@@ -184,4 +185,26 @@ OBL_TEST_CASE("bar_layout.fractional_smoothing_does_not_mix_the_transparent_key"
     OBL_CHECK(obl::zoom_filter::SmoothKeyed(key, 0xffff, 50, key, false) == key);
     const uint16_t gray = obl::zoom_filter::SmoothKeyed(0, 0xffff, 50, key, false);
     OBL_CHECK(gray != 0 && gray != 0xffff && gray != key);
+}
+
+OBL_TEST_CASE("hd_text.replays_a_cached_glyph_only_on_unchanged_background")
+{
+    using namespace obl::hd_text;
+    auto mask = std::make_shared<Mask>();
+    mask->width = 4;
+    mask->height = 4;
+    mask->alpha = {0,255,255,0, 0,255,255,0, 0,255,255,0, 0,255,255,0};
+    uint16_t pixels[4] = {0xffff,0xffff,0xffff,0xffff};
+    std::vector<Stamp> stamps;
+    Stamp stamp{0,0,1,1,0,mask,{},{}};
+    Begin(stamps, stamp, pixels, 2);
+    Paint(stamp, pixels, 2, 2, 2, 0, 0, 1, 1, false);
+    OBL_CHECK(pixels[0] != 0xffff);
+    End(stamps, stamp, pixels, 2);
+    auto matches = Prepare(stamps, pixels, 2, 2, 2);
+    OBL_CHECK(matches.size() == 1 && pixels[0] == 0xffff);
+    Paint(stamps.front(), pixels, 2, 2, 2, 0, 0, 2, 2, false);
+    OBL_CHECK(pixels[0] != 0xffff && pixels[1] != 0xffff);
+    pixels[0] = 0xf800;
+    OBL_CHECK(Prepare(stamps, pixels, 2, 2, 2).empty() && pixels[0] == 0xf800);
 }

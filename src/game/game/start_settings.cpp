@@ -46,6 +46,7 @@ std::string MakeDefaultFile()
                        "ExtendedZoom=1\r\n"
                        "; world zoom-in sampling: adaptive, nearest, legacy\r\n"
                        "ZoomFilter=adaptive\r\n"
+                       "HdFonts=1\r\n"
                        "; frame rate cap, -1 = match the display refresh rate, 0 = no frame cap\r\n"
                        "MaxFps=";
     text += std::to_string(config::kDefaultMaxFps);

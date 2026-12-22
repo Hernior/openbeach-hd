@@ -32,8 +32,8 @@ inline ViewRect CalcViewRect(const Rect& widget, uint32_t screenWidth, uint32_t 
     const float mapY = static_cast<float>(static_cast<double>(mapHeight) - kMapBorderY * 2);
     const double bar = width < kSmallScreenWidth ? kBarSmall : kBarLarge;
     ViewRect view{widget.x0, widget.y0, 0, 0};
-    view.x1 = FloatToIntWrap(width / mapX * widgetWidth + view.x0);
-    view.y1 = FloatToIntWrap((height - bar) / mapY * static_cast<double>(widget.y1 - widget.y0) + view.y0);
+    view.x1 = mapX == 0.0f ? 0 : FloatToIntWrap(width / mapX * widgetWidth + view.x0);
+    view.y1 = mapY == 0.0f ? 0 : FloatToIntWrap((height - bar) / mapY * static_cast<double>(widget.y1 - widget.y0) + view.y0);
     return view;
 }
 
@@ -53,8 +53,9 @@ inline Point ClickCameraTarget(const Rect& widget, const ViewRect& view, int x, 
 {
     const int32_t offsetX = (x - widget.x0) - (view.x1 - view.x0) / 2;
     const int32_t offsetY = (y - widget.y0) - (view.y1 - view.y0) / 2;
-    Point target{FloatToIntWrap(static_cast<double>(static_cast<float>(offsetX)) / static_cast<double>(widget.x1 - widget.x0) * mapWidth),
-            FloatToIntWrap(static_cast<double>(static_cast<float>(offsetY)) / static_cast<double>(widget.y1 - widget.y0) * mapHeight)};
+    const int widgetWidth = widget.x1 - widget.x0, widgetHeight = widget.y1 - widget.y0;
+    Point target{widgetWidth == 0 ? 0 : FloatToIntWrap(static_cast<double>(static_cast<float>(offsetX)) / widgetWidth * mapWidth),
+            widgetHeight == 0 ? 0 : FloatToIntWrap(static_cast<double>(static_cast<float>(offsetY)) / widgetHeight * mapHeight)};
     const uint32_t quarterX = screenWidth >> 2, quarterY = screenHeight >> 2;
     if (zoomLevel == 2) {
         target.x = static_cast<int32_t>(static_cast<uint32_t>(target.x) - quarterX);
@@ -77,9 +78,9 @@ inline ViewRect ShiftedViewRect(const Rect& widget, const ViewRect& view, float 
     const float widgetWidth = static_cast<float>(widget.x1 - widget.x0);
     const float mapX = static_cast<float>(static_cast<double>(mapWidth) - kMapBorderX * 2);
     const double mapY = static_cast<double>(mapHeight) - kMapBorderY * 2;
-    const int32_t newY = FloatToIntWrap(static_cast<double>(shiftedY) / mapY * static_cast<double>(widget.y1 - widget.y0)) + widget.y0;
+    const int32_t newY = (mapY == 0.0 ? 0 : FloatToIntWrap(static_cast<double>(shiftedY) / mapY * static_cast<double>(widget.y1 - widget.y0))) + widget.y0;
     const int32_t newX =
-            widget.x0 + FloatToIntWrap(static_cast<double>(shiftedX) / static_cast<double>(mapX) * static_cast<double>(widgetWidth));
+            widget.x0 + (mapX == 0.0f ? 0 : FloatToIntWrap(static_cast<double>(shiftedX) / static_cast<double>(mapX) * static_cast<double>(widgetWidth)));
     const int32_t dx = newX - view.x0, dy = newY - view.y0;
     return {view.x0 + dx, view.y0 + dy, view.x1 + dx, view.y1 + dy};
 }

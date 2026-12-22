@@ -70,7 +70,8 @@ inline int PreferredScale(int height)
 inline HudGeometry Hud(int width, int height)
 {
     const int nativeHeight = width >= 800 ? 94 : 75;
-    const int scale = PreferredScale(height);
+    // A wide Full HD viewport has space for a larger HUD without reducing dialog or world space unnecessarily.
+    const int scale = HudScale() == 0 && width >= 1920 && height >= 1080 && height < 1440 ? 175 : PreferredScale(height);
     // Preserve the wide legacy layout and avoid consuming more than a quarter of the viewport.
     for (int candidate : {250, 200, 175, 150, 125}) {
         if (candidate <= scale && width * 100 / candidate >= 800 && (nativeHeight * candidate + 99) / 100 <= height / 4)
@@ -195,8 +196,8 @@ inline void ScalePanelPixels(const PanelGeometry& g, PanelRect layer, const uint
                 const int ny = std::min(g.NativeY(y) - layer.top + 1, layer.Height() - 1);
                 const auto* next = src + ny * srcPitch;
                 pixel = zoom_filter::SmoothKeyed(pixel, row[nx], std::max(0, fx - 25), key, rgb555);
-                const uint16_t bottom = zoom_filter::SmoothKeyed(next[sx], next[nx], std::max(0, fx - 25), key, rgb555);
-                pixel = zoom_filter::SmoothKeyed(pixel, bottom, std::max(0, fy - 25), key, rgb555);
+                const uint16_t bottomPixel = zoom_filter::SmoothKeyed(next[sx], next[nx], std::max(0, fx - 25), key, rgb555);
+                pixel = zoom_filter::SmoothKeyed(pixel, bottomPixel, std::max(0, fy - 25), key, rgb555);
             }
             if (pixel != key) dst[y * dstPitch + x] = pixel;
         }

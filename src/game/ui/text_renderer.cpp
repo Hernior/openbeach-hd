@@ -1,4 +1,7 @@
 #include "core/text16.h"
+#include "core/config.h"
+#include "core/code_pages.h"
+#include "game/ui/hd_text.h"
 #include "game/ui/renderer_api.h"
 #include "game/ui/text_renderer.h"
 #include "game/game/game_accessors.h"
@@ -70,9 +73,34 @@ void DrawTextLine(TextRenderer* r, int x, int y, const Char16* text)
             // The view is the screen; a surface may be smaller, and the text may lie outside it.
             surface_clip::Window drawn{{sx, sy, ex, ey}, dx, dy};
             if (direct) drawn = surface_clip::Clip(drawn.source, dx, dy, extent);
-            if (!drawn.IsEmpty())
-                DrawGlyph(r, atlas.m_pixels, atlas.m_width, dest, pitch, drawn.source.left, drawn.source.top, drawn.x, drawn.y,
-                        drawn.source.right - drawn.source.left, drawn.source.bottom - drawn.source.top, direct ? 2 : 4);
+            if (!drawn.IsEmpty()) {
+                bool alternative = false;
+                // Outlined world labels, clipped glyphs and absent fonts retain the original bitmap path.
+                if (direct && !r->m_outlined && config::Get().hdFonts && *text > u' ' && *text <= 255 &&
+                        drawn.source.left == glyph.left && drawn.source.top == glyph.top &&
+                        drawn.source.right == glyph.right && drawn.source.bottom == glyph.bottom) {
+                    hd_text::Stamp stamp;
+                    stamp.x = drawn.x;
+                    stamp.y = drawn.y;
+                    stamp.width = glyph.right - glyph.left;
+                    stamp.height = glyph.bottom - glyph.top;
+                    stamp.color = Color(r);
+                    stamp.mask = hd_text::Rasterize(code_pages::CodePoint(PolishBitmapFont(&font), *text), stamp.width, stamp.height, font.m_bold != 0);
+                    auto* surface = ui::SurfaceAt(*renderer, renderer->m_activeSurface);
+                    if (stamp.mask && hd_text::Fits(stamp, extent.width, extent.height)) {
+                        auto* pixels = static_cast<uint16_t*>(dest);
+                        const bool cached = renderer->m_activeSurface != 0;
+                        if (cached) hd_text::Begin(surface->m_hdText, stamp, pixels, pitch);
+                        hd_text::Paint(stamp, pixels, pitch, extent.width, extent.height, stamp.x, stamp.y, stamp.width, stamp.height,
+                                renderer->m_rgb555 != 0, cached, renderer->m_greenMask);
+                        if (cached) hd_text::End(surface->m_hdText, std::move(stamp), pixels, pitch);
+                        alternative = true;
+                    }
+                }
+                if (!alternative)
+                    DrawGlyph(r, atlas.m_pixels, atlas.m_width, dest, pitch, drawn.source.left, drawn.source.top, drawn.x, drawn.y,
+                            drawn.source.right - drawn.source.left, drawn.source.bottom - drawn.source.top, direct ? 2 : 4);
+            }
         }
         x += glyph.right - glyph.left;
         if (text[1]) x += font.m_kerning[*text * 255 + text[1]];

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/rect.h"
+#include "game/ui/hd_text.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -70,6 +71,7 @@ struct RendererSurface {
     int m_originX; // coordinate of the surface's top-left pixel (GetSurfaceOrigin); sprites subtract it
     int m_originY;
     uint8_t m_cleared; // set by ClearSurface, cleared again whenever GetBackBufferBits hands the pixels out
+    std::vector<hd_text::Stamp> m_hdText; // native-cache fallback and high-resolution glyphs, presentation only
 };
 
 // The record of surface `index`; the game never passes an index outside the list.

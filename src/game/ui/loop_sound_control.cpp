@@ -125,7 +125,7 @@ LoopSounds* LoopSounds::Construct(bool soundEnabled)
     enabled = soundEnabled;
     sprites.clear();
     loops.clear();
-    g_counter.Record(sprites.empty() && loops.empty() && enabled == soundEnabled && audio::CurrentLoopSounds() == this, "Construct");
+    g_counter.Record(sprites.empty() && loops.empty() && (enabled != 0) == soundEnabled && audio::CurrentLoopSounds() == this, "Construct");
     return this;
 }
 

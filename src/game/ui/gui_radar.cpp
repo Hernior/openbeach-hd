@@ -217,8 +217,18 @@ void DrawRadar(Manager* gui)
     Line lines[4];
     const int count = CameraRectLines({gui->m_viewX0, gui->m_viewY0, gui->m_viewX1, gui->m_viewY1},
             static_cast<ui::Renderer*>(gui->m_renderer)->m_zoomLevel, Bounds(gui->m_radarWidget), lines);
+    const bool hd = bar_layout::HudScale() != 100;
+    const auto bounds = Bounds(gui->m_radarWidget);
+    if (hd) {
+        for (int i = 0; i < count; ++i) {
+            const auto& l = lines[i];
+            ui::pixel_primitives::DrawLine(gui->m_renderer, std::min(l.x0 + 1, bounds.x1 - 1), std::min(l.y0 + 1, bounds.y1 - 1),
+                    std::min(l.x1 + 1, bounds.x1 - 1), std::min(l.y1 + 1, bounds.y1 - 1), Pack(0, 0, 0));
+        }
+    }
     for (int i = 0; i < count; ++i)
-        ui::pixel_primitives::DrawLine(gui->m_renderer, lines[i].x0, lines[i].y0, lines[i].x1, lines[i].y1, gui->m_colorViewRect);
+        ui::pixel_primitives::DrawLine(gui->m_renderer, lines[i].x0, lines[i].y0, lines[i].x1, lines[i].y1,
+                hd ? Pack(255, 230, 0) : gui->m_colorViewRect);
 }
 
 // ---- progress bar (below the HUD, holds the scenario goal dialog) ----

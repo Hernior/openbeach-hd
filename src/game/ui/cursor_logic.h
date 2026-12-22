@@ -36,6 +36,10 @@ inline int Truncate(double value)
 // CursorGetPos: the raw position divided by the renderer zoom scale (2.0, 1.0, 0.5).
 inline void WorldPos(int x, int y, float zoom, int out[2])
 {
+    if (zoom == 0.0f) {
+        out[0] = out[1] = std::numeric_limits<int>::min();
+        return;
+    }
     out[0] = Truncate(static_cast<double>(x) / zoom);
     out[1] = Truncate(static_cast<double>(y) / zoom);
 }

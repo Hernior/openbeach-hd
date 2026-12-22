@@ -94,7 +94,7 @@ jobs:
           "key=hd-win-x64-relwithdebinfo-v1-$fingerprint" >> $env:GITHUB_OUTPUT
       - name: Restore compiled Windows binaries
         id: build-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             build/x64/bin/RelWithDebInfo/*.exe
@@ -107,7 +107,7 @@ jobs:
         run: ./tools/ci/windows_release.ps1 -Arch x64 -BuildOnly
       - name: Save successful compilation before tests
         if: steps.build-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: |
             build/x64/bin/RelWithDebInfo/*.exe
