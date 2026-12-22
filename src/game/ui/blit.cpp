@@ -906,6 +906,18 @@ void WaterSmooth(uint32_t* dst, const uint32_t* src, const uint8_t* mask, const 
         const int dy = (halfRes ? static_cast<uint32_t>(r.dstY) >> 1 : r.dstY) + y;
         for (uint32_t x = 0; x < r.width; x += halfRes ? 2 : 1) {
             const auto offset = sy * r.srcPitch + r.srcX + x;
+            if (!halfRes && (x & 7) == 0 && r.width - x >= 8) {
+                uint64_t currentBits, nextBits;
+                std::memcpy(&currentBits, mask + offset, sizeof(currentBits));
+                std::memcpy(&nextBits, next + offset, sizeof(nextBits));
+                if ((currentBits | nextBits) == 0) {
+                    // Overlapping surfaces must retain forward copy semantics.
+                    auto* target = dst + dy * r.dstPitch + r.dstX + x;
+                    for (int j = 0; j < 8; ++j) target[j] = src[offset + j];
+                    x += 7;
+                    continue;
+                }
+            }
             uint32_t value = src[offset];
             if (!(value & 0x10000u)) {
                 const uint16_t base = static_cast<uint16_t>(value);

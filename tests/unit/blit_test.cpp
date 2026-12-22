@@ -843,3 +843,11 @@ OBL_TEST_CASE("blit.smooth_water_blends_only_sparkle_and_keeps_land")
     WaterSmooth(dst, src, mask, next, rect, masks, colors, false, true, 100);
     for (int i = 0; i < 4; ++i) OBL_CHECK_EQ(dst[i], legacy[i]);
 }
+
+OBL_TEST_CASE("blit.water_smooth_empty_runs_preserve_forward_overlap")
+{
+    uint32_t pixels[20]{0x200ab};
+    uint8_t mask[19]{};
+    WaterSmooth(pixels, pixels, mask, mask, {19, 0, 0, 19, 1, 20, 1, 0}, {}, {}, false, false, 47);
+    for (auto pixel : pixels) OBL_CHECK(pixel == 0x200ab);
+}
