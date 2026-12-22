@@ -2,6 +2,7 @@
 #include "unit_test.h"
 
 #include "game/ui/day_night_present.h"
+#include "core/scene_filter.h"
 
 #include <array>
 #include <cstring>
@@ -275,4 +276,18 @@ OBL_TEST_CASE("zoom filter: fractional nearest matches map offsets and leaves pa
         zoom_filter::ScaleFractional<false>(source, 2, dest, 4, 2, 2, percent, true);
         OBL_CHECK(dest[0] == 0x001f && dest[1] == 0x001f);
     }
+}
+
+OBL_TEST_CASE("scene_filter.softens_low_contrast_but_preserves_edges_and_padding")
+{
+    constexpr uint16_t green = (10 << 11) | (40 << 5) | 12;
+    constexpr uint16_t nearby = (12 << 11) | (44 << 5) | 12;
+    uint16_t pixels[12] = {nearby,nearby,nearby,0x1234, nearby,green,nearby,0x1234, nearby,nearby,nearby,0x1234};
+    obl::scene_filter::Apply(pixels, 3, 3, 4, false);
+    OBL_CHECK(pixels[5] != green && pixels[5] != nearby);
+    OBL_CHECK(pixels[0] == nearby && pixels[3] == 0x1234 && pixels[7] == 0x1234 && pixels[11] == 0x1234);
+    pixels[5] = green;
+    pixels[6] = 0xf800;
+    obl::scene_filter::Apply(pixels, 3, 3, 4, false);
+    OBL_CHECK(pixels[5] == green && pixels[6] == 0xf800);
 }

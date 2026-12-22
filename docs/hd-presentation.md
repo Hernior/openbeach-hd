@@ -12,3 +12,9 @@ The automatic HUD now uses 175% at wide Full HD, leaving dialog sizing independe
 - Open objectives, finance, guest/building information, tooltips and lists; check text size, clipping, accents, hover and clicks.
 - Switch HUD scale and resolution; inspect the minimap, scrolling text and menus.
 - Check frame rate and frame pacing with several panels open. Scripted tests alone do not validate the system font or its visual quality.
+
+## Scene filter (independent)
+
+With adaptive zoom filtering, a conservative low-contrast cross filter reduces pixel noise in green, teal and muted warm areas. It operates only on the presented world, before menus and overlays. It does not alter assets, simulation, input or saves. Strong colour boundaries and the outermost pixels remain unchanged. Nearest and legacy modes are not affected.
+
+Set `SceneFilter=0` in `[Display]` (or `OBL_SCENE_FILTER=0` for an environment override) to disable this extra pass independently. It is disabled in scripted runs unless explicitly enabled. Compare water, sand, vegetation and buildings at all zoom levels; measure frame time with and without the filter. The effect is deliberately subtle and cannot recover detail absent from the original art.

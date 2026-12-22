@@ -9,6 +9,7 @@
 #include "game/ui/surface_clip.h"
 #include "core/call_counter.h"
 #include "core/config.h"
+#include "core/scene_filter.h"
 #include "core/zoom_levels.h"
 #include "core/frame_profiler.h"
 
@@ -65,6 +66,8 @@ void World(Renderer* r)
         for (int y = 0; y < height; ++y)
             for (int x = 0; x < r->m_width; ++x) bits[y * pitch + x] = static_cast<uint16_t>(r->m_workBuffer[y * r->m_width + x]);
     }
+    if (config::Get().sceneFilter && filter == zoom_filter::Mode::Adaptive)
+        scene_filter::Apply(bits, r->m_width, height, pitch, r->m_rgb555 != 0);
     r->m_surfaceLocked = 0;
 }
 

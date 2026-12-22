@@ -11,6 +11,7 @@
 #include "game/world/world_state.h"
 #include "core/log.h"
 #include "core/config.h"
+#include "core/scene_filter.h"
 #include "core/zoom_levels.h"
 #include "core/call_counter.h"
 #include "game/ui/render_geometry.h"
@@ -112,6 +113,9 @@ void Present(Renderer* renderer)
                     zoom_filter::ScaleFractional<false>(native.data(), sw, bits, pitch, width, height, percent, adaptive);
             }
         }
+        if (config::Get().sceneFilter && plan.frame.zoomFilter == zoom_filter::Mode::Adaptive)
+            scene_filter::Apply(bits, renderer->m_width, renderer->m_height - plan.frame.bottomTrim,
+                    static_cast<int>(SurfacePitch(surface) / sizeof(uint16_t)), plan.frame.rgb555);
         renderer->m_surfaceLocked = 0;
     }
     if (day_night::ClearsLightBuffer(plan.variant, plan.frame.doubled)) ClearLightBuffer(renderer);
