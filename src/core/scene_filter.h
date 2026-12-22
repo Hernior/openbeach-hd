@@ -4,23 +4,53 @@
 
 namespace obl::scene_filter {
 
-// A conservative cross filter for low-contrast natural colours. Strong boundaries, fine contrasting
-// details and the outermost row/column remain untouched. Only presentation pixels are changed.
+// Work only with nearby colours, on a five-bit scale independent of 555/565 packing.
+template<bool rgb555>
+inline int Distance(uint16_t a, uint16_t b)
+{
+    constexpr int redShift = rgb555 ? 10 : 11;
+    constexpr int greenShift = rgb555 ? 5 : 6;
+    return std::abs(static_cast<int>((a >> redShift) & 31) - static_cast<int>((b >> redShift) & 31)) +
+            std::abs(static_cast<int>((a >> greenShift) & 31) - static_cast<int>((b >> greenShift) & 31)) +
+            std::abs(static_cast<int>(a & 31) - static_cast<int>(b & 31));
+}
+
+// Smooth subtle natural-colour variation along the more coherent axis; enhance mid-contrast structural details without halos.
+// Strong boundaries and uniform areas do not change. Only presentation pixels are modified.
 template<bool rgb555>
 inline uint16_t Soften(uint16_t c, uint16_t l, uint16_t r, uint16_t t, uint16_t b)
 {
     if (c == l && c == r && c == t && c == b) return c;
     constexpr int shift = rgb555 ? 10 : 11;
     const int red = (c >> shift) & 31, green = (c >> (rgb555 ? 5 : 6)) & 31, blue = c & 31;
-    // Greens and teal water, plus muted warm sand; leave strong reds, neutral greys and dark outlines alone.
     const bool natural = (green >= red + 2 && green >= 7) ||
             (blue >= red + 3 && green >= 7) || (red >= 17 && green >= 14 && red >= blue && green >= blue && red - blue <= 9);
-    if (!natural || !zoom_filter::Near<rgb555>(c, l) || !zoom_filter::Near<rgb555>(c, r) ||
-            !zoom_filter::Near<rgb555>(c, t) || !zoom_filter::Near<rgb555>(c, b)) return c;
-    // Equal weight for the four neighbours and the original centre; round each channel independently.
+    const int contrast = std::max({Distance<rgb555>(c, l), Distance<rgb555>(c, r), Distance<rgb555>(c, t), Distance<rgb555>(c, b)});
     constexpr int mask = rgb555 ? 31 : 63;
+    if (natural) {
+        if (contrast > 6) return c;
+        // Directional weighting preserves coherent sand, foliage and water detail better than an isotropic box blur.
+        const int horizontal = Distance<rgb555>(l, r), vertical = Distance<rgb555>(t, b);
+        const int wx = horizontal + 2 < vertical ? 2 : 1;
+        const int wy = vertical + 2 < horizontal ? 2 : 1;
+        const int weight = 2 * (wx + wy);
+        const auto channel = [&](int s, int m) {
+            return (((c >> s) & m) * weight + (((l >> s) & m) + ((r >> s) & m)) * wx +
+                    (((t >> s) & m) + ((b >> s) & m)) * wy + weight) / (weight * 2);
+        };
+        return static_cast<uint16_t>((channel(shift, 31) << shift) | (channel(5, mask) << 5) | channel(0, 31));
+    }
+    // Local contrast enhancement on muted structural colors. Avoid changing deep shadows or strong edges.
+    if (contrast < 3 || contrast > 10 || std::max({red, green, blue}) < 7) return c;
     const auto channel = [&](int s, int m) {
-        return (((c >> s) & m) * 4 + ((l >> s) & m) + ((r >> s) & m) + ((t >> s) & m) + ((b >> s) & m) + 4) / 8;
+        const int center = (c >> s) & m;
+        const int left = (l >> s) & m, right = (r >> s) & m, top = (t >> s) & m, bottom = (b >> s) & m;
+        const int lo = std::min({center, left, right, top, bottom});
+        const int hi = std::max({center, left, right, top, bottom});
+        const int limit = m == 63 ? 2 : 1;
+        const int residual = (center * 4 - left - right - top - bottom) / 4;
+        // Never invent a new channel extremum; this avoids halos on building edges and thin dark outlines.
+        return std::clamp(center + std::clamp(residual, -limit, limit), lo, hi);
     };
     return static_cast<uint16_t>((channel(shift, 31) << shift) | (channel(5, mask) << 5) | channel(0, 31));
 }

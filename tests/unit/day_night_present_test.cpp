@@ -291,3 +291,15 @@ OBL_TEST_CASE("scene_filter.softens_low_contrast_but_preserves_edges_and_padding
     obl::scene_filter::Apply(pixels, 3, 3, 4, false);
     OBL_CHECK(pixels[5] == green && pixels[6] == 0xf800);
 }
+
+OBL_TEST_CASE("scene_filter.enhances_structural_midtones_without_overshoot")
+{
+    const auto gray = [](int v) { return static_cast<uint16_t>((v << 11) | (v * 2 << 5) | v); };
+    const auto center = gray(15), low = gray(12), high = gray(16);
+    const auto detail = obl::scene_filter::Soften<false>(center, low, low, low, high);
+    OBL_CHECK(detail != center && detail <= high && detail >= low);
+    OBL_CHECK(obl::scene_filter::Soften<false>(center, low, low, low, 0xffff) == center);
+    const auto gray555 = [](int v) { return static_cast<uint16_t>((v << 10) | (v << 5) | v); };
+    const auto detail555 = obl::scene_filter::Soften<true>(gray555(15), gray555(12), gray555(12), gray555(12), gray555(16));
+    OBL_CHECK(detail555 != gray555(15) && detail555 <= gray555(16));
+}
