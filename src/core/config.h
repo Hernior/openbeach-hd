@@ -28,6 +28,13 @@ constexpr int DefaultMaxFps(bool browserBuild)
 
 inline constexpr int kDefaultMaxFps = DefaultMaxFps(kBrowserBuild);
 
+// SDL driver selection is optional. Automatic uses SDL's hardware-first default.
+inline bool ValidRendererBackend(std::string_view value)
+{
+    return value == "auto" || value == "software" || value == "direct3d11" || value == "direct3d12" ||
+            value == "opengl" || value == "opengles2" || value == "metal" || value == "vulkan" || value == "gpu";
+}
+
 enum class PresentFilter { Automatic, Nearest, Linear };
 
 // The persisted values and environment override share a single vocabulary.
@@ -105,6 +112,7 @@ struct Settings {
     int wheelZoomUnits = 120; // accumulated wheel units per zoom step
     int hudScale = 0; // [Display] HudScale: 0 = automatic, otherwise percentage
     int menuScale = -1; // [Display] MenuScale: -1 = follow HUD preference, 0 = automatic
+    std::string rendererBackend = "auto"; // [Display] RendererBackend, SDL driver name
     PresentFilter presentFilter = PresentFilter::Automatic; // [Display] PresentFilter
     std::string mods; // [Mods] Active: comma separated mod ids in load order (docs/modding/reference/mods.md); OBL_MODS replaces it
     bool modDev = false; // [Mods] Dev: reload edited mods in a windowed game

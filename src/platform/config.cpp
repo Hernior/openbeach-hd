@@ -79,6 +79,13 @@ void Load(const Text16& gameDirectory, bool createDefaults)
     const Text16 scaleValue(scaleWide.begin(), scaleWide.end());
     g_settings.scale = 1.0;
     if (!ui::ParseScale(scaleValue.c_str(), &g_settings.scale)) OBL_LOG("config: invalid Scale, using 1");
+    g_settings.rendererBackend = ini::ReadString(path, "Display", "RendererBackend", "auto", 64);
+    if (const auto value = os::GetEnv("OBL_RENDERER_BACKEND")) g_settings.rendererBackend = *value;
+    if (os::HasEnv("OBL_SCRIPT") && !os::HasEnv("OBL_RENDERER_BACKEND")) g_settings.rendererBackend = "auto";
+    if (!ValidRendererBackend(g_settings.rendererBackend)) {
+        OBL_LOG("config: invalid RendererBackend, using auto");
+        g_settings.rendererBackend = "auto";
+    }
     std::string filterText = ini::ReadString(path, "Display", "PresentFilter", "auto", 64);
     if (const auto value = os::GetEnv("OBL_PRESENT_FILTER")) filterText = *value;
     const auto filter = ParsePresentFilter(filterText);

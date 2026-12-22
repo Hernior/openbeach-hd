@@ -65,6 +65,7 @@ bool g_synchronized;
 SDL_Texture* g_texture;
 SDL_Texture* g_sharp; // nearest-enlarged copy of g_texture for fractional scales (SharpMultiple), drawn with linear filtering
 int g_sharpMultiple;
+int g_failedSharpMultiple; // do not retry an unsupported target every frame
 SDL_Texture* g_backdrop; // the front-end screen's wide picture from a mod (screen_backdrop.h)
 unsigned g_backdropId;
 #ifdef __EMSCRIPTEN__
@@ -136,6 +137,7 @@ void DestroySharp()
     if (g_sharp) SDL_DestroyTexture(g_sharp);
     g_sharp = nullptr;
     g_sharpMultiple = 0;
+    g_failedSharpMultiple = 0;
 }
 
 void DestroyBackdrop()
@@ -211,7 +213,13 @@ bool Attach()
     // the back buffer's unused top bit reaches it as alpha 0 (EnsureTexture).
     SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 0);
 #endif
-    g_renderer = SDL_CreateRenderer(g_window, offscreen ? SDL_SOFTWARE_RENDERER : nullptr);
+    const auto& backend = config::Get().rendererBackend;
+    const char* requested = offscreen ? SDL_SOFTWARE_RENDERER : backend == "auto" ? nullptr : backend.c_str();
+    g_renderer = SDL_CreateRenderer(g_window, requested);
+    if (!g_renderer && !offscreen && requested && backend != "software") {
+        OBL_LOG("sdl presenter: requested '%s' unavailable: %s - trying auto", requested, SDL_GetError());
+        g_renderer = SDL_CreateRenderer(g_window, nullptr);
+    }
     if (!g_renderer) {
         // No GPU renderer (a remote session without one, a broken driver): SDL draws the same output in software.
         OBL_LOG("sdl presenter: SDL_CreateRenderer failed: %s - trying the software renderer", SDL_GetError());
@@ -229,6 +237,7 @@ bool Attach()
 
     const char* sharp = std::getenv("OBL_SHARP_SCALE");
     const bool software = std::strcmp(SDL_GetRendererName(g_renderer), SDL_SOFTWARE_RENDERER) == 0;
+    g_stats.software = software;
     g_sharpAllowed = sharp ? std::strcmp(sharp, "0") != 0 : !software;
     // The explicit filter overrides automatic sharp scaling; only presentation is affected.
     g_filter = config::Get().presentFilter;
@@ -278,9 +287,17 @@ bool EnsureTexture(SDL_PixelFormat format, int width, int height)
 bool EnsureSharp(int multiple, int width, int height)
 {
     if (g_sharp && g_sharpMultiple == multiple && g_stats.textureWidth == width && g_stats.textureHeight == height) return true;
+    if (g_failedSharpMultiple == multiple) return false;
     DestroySharp();
+    const auto props = SDL_GetRendererProperties(g_renderer);
+    const auto limit = SDL_GetNumberProperty(props, SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 0);
+    if (limit > 0 && (static_cast<int64_t>(width) * multiple > limit || static_cast<int64_t>(height) * multiple > limit)) {
+        g_failedSharpMultiple = multiple;
+        return false;
+    }
     g_sharp = SDL_CreateTexture(g_renderer, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_TARGET, width * multiple, height * multiple);
     if (!g_sharp) {
+        g_failedSharpMultiple = multiple;
         OBL_LOG("sdl presenter: sharp target %dx failed: %s - drawing nearest", multiple, SDL_GetError());
         return false;
     }
@@ -436,8 +453,11 @@ bool Present(const uint16_t* bits, int pitch, int width, int height, SDL_PixelFo
     int outW = 0, outH = 0;
     SDL_GetCurrentRenderOutputSize(g_renderer, &outW, &outH);
     SDL_FRect dst = LetterboxRect(width, height, std::max(outW, 1), std::max(outH, 1));
-    SDL_SetRenderDrawColor(g_renderer, 0, 0, 0, 255);
-    SDL_RenderClear(g_renderer);
+    // An opaque frame that fills the output overwrites every pixel. Clear only the letterbox/backdrop area.
+    if (dst.x != 0.0f || dst.y != 0.0f || dst.w != outW || dst.h != outH || backdrop) {
+        SDL_SetRenderDrawColor(g_renderer, 0, 0, 0, 255);
+        SDL_RenderClear(g_renderer);
+    }
 #ifdef __ANDROID__
     const int multiple = 1; // linear sampling of the buffer itself (EnsureTexture)
 #else
@@ -446,15 +466,21 @@ bool Present(const uint16_t* bits, int pitch, int width, int height, SDL_PixelFo
     SDL_Texture* source = g_texture;
     if (g_filter == PresentFilter::Automatic && multiple > 1 && g_sharpAllowed && EnsureSharp(multiple, width, height)) {
         // Nearest into a target of whole multiples, then linear down to the window: even strokes, soft only at the edges.
-        SDL_SetRenderTarget(g_renderer, g_sharp);
-        SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr);
-        SDL_SetRenderTarget(g_renderer, nullptr);
-        source = g_sharp;
+        if (SDL_SetRenderTarget(g_renderer, g_sharp)) {
+            const bool drawn = SDL_RenderTexture(g_renderer, g_texture, nullptr, nullptr);
+            if (!SDL_SetRenderTarget(g_renderer, nullptr)) return Fail("SDL_SetRenderTarget(window)");
+            if (drawn) source = g_sharp;
+        }
+        if (source != g_sharp) {
+            OBL_LOG("sdl presenter: sharp target unavailable - drawing the source directly");
+            DestroySharp();
+            g_failedSharpMultiple = multiple;
+        }
     }
     g_stats.sharpMultiple = source == g_sharp ? multiple : 1;
     g_stats.linearFilter = source == g_texture && g_textureLinear;
     DrawBackdrop(backdrop, dst);
-    SDL_RenderTexture(g_renderer, source, nullptr, &dst);
+    if (!SDL_RenderTexture(g_renderer, source, nullptr, &dst)) return Fail("SDL_RenderTexture");
     if (g_verifyRequested) {
         g_verifyRequested = false;
         Verify(bits, pitch, width, height, dst);

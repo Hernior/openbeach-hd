@@ -4,6 +4,7 @@
 #include "game/ui/day_night_present.h"
 #include "core/scene_filter.h"
 #include "core/frame_meter.h"
+#include "core/config.h"
 
 #include <array>
 #include <cstring>
@@ -332,4 +333,12 @@ OBL_TEST_CASE("frame_meter.reports_intervals_and_cpu_render_time")
     OBL_CHECK_EQ(sample.renderMs, 4.0);
     sample = meter.Update(14.0, 2.0);
     OBL_CHECK_EQ(sample.fps, 0.0);
+}
+
+OBL_TEST_CASE("presenter.backend_selection_rejects_unknown_drivers")
+{
+    OBL_CHECK(obl::config::ValidRendererBackend("auto"));
+    OBL_CHECK(obl::config::ValidRendererBackend("direct3d11"));
+    OBL_CHECK(obl::config::ValidRendererBackend("software"));
+    OBL_CHECK(!obl::config::ValidRendererBackend("invalid"));
 }

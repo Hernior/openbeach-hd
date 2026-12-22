@@ -77,3 +77,13 @@ Enable the FPS row in the launcher, set `ShowFps=1` under [Display] or launch wi
 overlay. It updates twice per second and also shows measured CPU scene/GUI rendering time (before the SDL
 upload and presentation). It is not a GPU timer. The overlay is drawn after screenshot verification and does
 not change engine captures, hit testing or script output by default.
+
+## SDL presentation backend
+
+SDL already uploads the 16-bit CPU-composited frame and accelerates output scaling when a hardware driver is available.
+The full-output opaque path avoids an unnecessary clear; sharp scaling checks the driver's texture size limit and
+falls back to direct scaling if the intermediate render target cannot be used. The optional `RendererBackend` key
+or `OBL_RENDERER_BACKEND` override selects a driver (for example `direct3d11`, `opengl`, `vulkan`, `software`).
+The default is `auto`; unsupported hardware requests fall back to SDL automatic selection and then software.
+The startup log records the actual backend. Compare identical scenes at native and fractional window scales.
+This optimizes the existing GPU presentation path; the world and UI rasterization remain CPU-based.
