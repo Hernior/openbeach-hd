@@ -44,6 +44,7 @@ template<bool k555> uint16_t SmoothLit(const Frame& f, const uint32_t* src, cons
     const uint16_t color = static_cast<uint16_t>(src[x]);
     const int level = light[x + bias];
     const uint16_t center = Lookup<k555>(f.tones, color, static_cast<uint16_t>(level << 7)).Sum();
+    if ((x == 0 || light[x+bias-1] == level) && (x+1 >= width || light[x+bias+1] == level)) return center;
     uint16_t nearby[2]{};
     int count = 0;
     for (int step : {-1, 1}) {

@@ -910,7 +910,8 @@ void WaterSmooth(uint32_t* dst, const uint32_t* src, const uint8_t* mask, const 
             if (!(value & 0x10000u)) {
                 const uint16_t base = static_cast<uint16_t>(value);
                 uint16_t color = base;
-                const int alpha = (mask[offset] ? 100 - weight : 0) + (next[offset] ? weight : 0);
+                const bool first = mask[offset] != 0, second = next[offset] != 0;
+                const int alpha = first == second ? (first ? 100 : 0) : (first ? 100 - weight : weight);
                 if (alpha > 0) {
                     const auto sparkle = static_cast<uint16_t>(((base & masks.half) >> 1) +
                             ((base & masks.quarter) >> 2) + colors.quarterWhite);
