@@ -303,3 +303,19 @@ OBL_TEST_CASE("scene_filter.enhances_structural_midtones_without_overshoot")
     const auto detail555 = obl::scene_filter::Soften<true>(gray555(15), gray555(12), gray555(12), gray555(12), gray555(16));
     OBL_CHECK(detail555 != gray555(15) && detail555 <= gray555(16));
 }
+
+OBL_TEST_CASE("zoom filter: cached horizontal transform follows resolution and zoom changes")
+{
+    for (int width : {7, 9, 7}) {
+        for (int percent : {125, 175, 150, 125}) {
+            const int sw = (width * 100 + percent - 1) / percent;
+            const auto& samples = zoom_filter::HorizontalSamples(width, percent, sw);
+            OBL_CHECK_EQ(samples.size(), static_cast<size_t>(width));
+            for (int x = 0; x < width; ++x) {
+                OBL_CHECK_EQ(samples[x].first, x * 100 / percent);
+                OBL_CHECK_EQ(samples[x].next, std::min(x * 100 / percent + 1, sw - 1));
+                OBL_CHECK_EQ(samples[x].weight, x * 100 % percent * 100 / percent);
+            }
+        }
+    }
+}

@@ -14,9 +14,15 @@
 namespace obl::hd_text {
 
 constexpr int kOversample = 4;
+struct CoverageEntry {
+    int width, height;
+    std::vector<uint8_t> alpha;
+};
 struct Mask {
     int width = 0, height = 0;
     std::vector<uint8_t> alpha;
+    // Only the presentation thread paints masks. Keep a bounded set of derived, color-independent coverages.
+    mutable std::vector<CoverageEntry> coverage;
 };
 using MaskPtr = std::shared_ptr<const Mask>;
 MaskPtr Rasterize(unsigned codepoint, int width, int height, bool bold);
@@ -98,13 +104,30 @@ inline int Coverage(const Mask& mask, int x, int y, int width, int height)
     return static_cast<int>((sum * 100 + total / 2) / total);
 }
 
+inline const std::vector<uint8_t>* CachedCoverage(const Mask& mask, int width, int height)
+{
+    constexpr size_t kMaxEntries = 4;
+    constexpr size_t kMaxPixels = 4096;
+    if (width <= 0 || height <= 0 || static_cast<size_t>(width) > kMaxPixels / static_cast<size_t>(height)) return nullptr;
+    for (const auto& entry : mask.coverage)
+        if (entry.width == width && entry.height == height) return &entry.alpha;
+    if (mask.coverage.size() == kMaxEntries) mask.coverage.erase(mask.coverage.begin());
+    auto& entry = mask.coverage.emplace_back(CoverageEntry{width, height, {}});
+    entry.alpha.resize(static_cast<size_t>(width) * height);
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x)
+            entry.alpha[y * width + x] = static_cast<uint8_t>(Coverage(mask, x, y, width, height));
+    return &entry.alpha;
+}
+
 inline void Paint(const Stamp& s, uint16_t* dst, int pitch, int screenWidth, int screenHeight, int left, int top, int width, int height,
         bool rgb555, bool keyed = false, uint16_t key = 0)
 {
     if (!dst || !s.mask || width <= 0 || height <= 0) return;
+    const auto* coverage = CachedCoverage(*s.mask, width, height);
     for (int y = std::max(0, top); y < std::min(screenHeight, top + height); ++y)
         for (int x = std::max(0, left); x < std::min(screenWidth, left + width); ++x) {
-            const int alpha = Coverage(*s.mask, x - left, y - top, width, height);
+            const int alpha = coverage ? (*coverage)[(y - top) * width + x - left] : Coverage(*s.mask, x - left, y - top, width, height);
             if (alpha == 0) continue;
             auto& pixel = dst[y * pitch + x];
             if (keyed && pixel == key) {

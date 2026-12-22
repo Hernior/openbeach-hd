@@ -285,3 +285,21 @@ OBL_TEST_CASE("bar_layout.menu_scale_can_differ_from_hud_scale")
     bar::MenuScale() = -1;
     OBL_CHECK(bar::PreferredScale(1080) == 175);
 }
+
+OBL_TEST_CASE("hd_text.coverage_cache_is_bounded_and_preserves_fractional_samples")
+{
+    using namespace obl::hd_text;
+    Mask mask{};
+    mask.width = mask.height = 4;
+    mask.alpha = {0, 80, 160, 255, 255, 160, 80, 0, 0, 80, 160, 255, 255, 160, 80, 0};
+    for (int width : {2, 3, 4, 5, 6, 3}) {
+        const auto* cached = CachedCoverage(mask, width, 3);
+        OBL_CHECK(cached != nullptr);
+        OBL_CHECK(CachedCoverage(mask, width, 3) == cached);
+        for (int y = 0; y < 3; ++y)
+            for (int x = 0; x < width; ++x)
+                OBL_CHECK_EQ(static_cast<int>((*cached)[y * width + x]), Coverage(mask, x, y, width, 3));
+        OBL_CHECK(mask.coverage.size() <= 4);
+    }
+    OBL_CHECK(CachedCoverage(mask, 100, 100) == nullptr);
+}

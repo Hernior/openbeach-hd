@@ -25,6 +25,7 @@ inline uint16_t Soften(uint16_t c, uint16_t l, uint16_t r, uint16_t t, uint16_t 
     const int red = (c >> shift) & 31, green = (c >> (rgb555 ? 5 : 6)) & 31, blue = c & 31;
     const bool natural = (green >= red + 2 && green >= 7) ||
             (blue >= red + 3 && green >= 7) || (red >= 17 && green >= 14 && red >= blue && green >= blue && red - blue <= 9);
+    if (!natural && std::max({red, green, blue}) < 7) return c;
     const int contrast = std::max({Distance<rgb555>(c, l), Distance<rgb555>(c, r), Distance<rgb555>(c, t), Distance<rgb555>(c, b)});
     constexpr int mask = rgb555 ? 31 : 63;
     if (natural) {
@@ -41,7 +42,7 @@ inline uint16_t Soften(uint16_t c, uint16_t l, uint16_t r, uint16_t t, uint16_t 
         return static_cast<uint16_t>((channel(shift, 31) << shift) | (channel(5, mask) << 5) | channel(0, 31));
     }
     // Local contrast enhancement on muted structural colors. Avoid changing deep shadows or strong edges.
-    if (contrast < 3 || contrast > 10 || std::max({red, green, blue}) < 7) return c;
+    if (contrast < 3 || contrast > 10) return c;
     const auto channel = [&](int s, int m) {
         const int center = (c >> s) & m;
         const int left = (l >> s) & m, right = (r >> s) & m, top = (t >> s) & m, bottom = (b >> s) & m;
@@ -60,7 +61,10 @@ void Apply(uint16_t* pixels, int width, int height, int pitch)
 {
     if (!pixels || width < 3 || height < 3 || pitch < width) return;
     // Preserve the original previous row; the next row is still unmodified. No full-frame copy.
-    std::vector<uint16_t> above(pixels, pixels + width), current(static_cast<size_t>(width));
+    // The render thread reuses row storage across frames; no allocation at a steady resolution.
+    thread_local std::vector<uint16_t> above, current;
+    above.assign(pixels, pixels + width);
+    current.resize(static_cast<size_t>(width));
     for (int y = 1; y < height - 1; ++y) {
         auto* row = pixels + y * pitch;
         const auto* below = row + pitch;

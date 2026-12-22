@@ -32,3 +32,10 @@ capped to prevent a camera jump. Camera targeting uses the visible map dimension
 the HUD. A completed camera tween stops at its actual destination rather than extrapolating past the end. Headless and
 scripted runs retain the reference camera motion for reproducibility. Compare edge scrolling, keyboard scrolling, right
 drag and minimap targeting at 30, 60 and 120 fps, including a long frame and all zoom levels.
+
+## Presentation performance
+
+Fractional zoom reuses the horizontal sampling plan until the resolution or zoom changes. Scene detail reuses two
+scratch rows. Outline glyphs cache up to four coverage grids per mask (at most 4096 pixels per grid), independent of
+text color and background. These optimizations preserve the previous pixel arithmetic; they do not change art,
+quality presets, world state or saves. Measure frame times at Full HD and 4K with Quality and several panels open.

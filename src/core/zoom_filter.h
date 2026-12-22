@@ -7,6 +7,7 @@
 #include <cstring>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 // Presentation-only 2x scaling of packed RGB samples. A 32-bit source word can carry unrelated high bits;
 // only the low 16 bits are read. No source pixels are modified.
@@ -128,6 +129,28 @@ template<bool rgb555> inline uint16_t Blend(uint16_t a, uint16_t b, int weight)
             (mix((a >> 5) & greenMask, (b >> 5) & greenMask) << 5) | mix(a & 31, b & 31));
 }
 
+struct AxisSample {
+    int first, next, weight;
+};
+
+// The horizontal transform is identical on every row and from frame to frame at the same size.
+inline const std::vector<AxisSample>& HorizontalSamples(int width, int percent, int sourceWidth)
+{
+    thread_local std::vector<AxisSample> samples;
+    thread_local int lastWidth = 0, lastPercent = 0, lastSourceWidth = 0;
+    if (width != lastWidth || percent != lastPercent || sourceWidth != lastSourceWidth) {
+        samples.resize(static_cast<size_t>(width));
+        for (int x = 0; x < width; ++x) {
+            const int sx = x * 100 / percent;
+            samples[x] = {sx, std::min(sx + 1, sourceWidth - 1), x * 100 % percent * 100 / percent};
+        }
+        lastWidth = width;
+        lastPercent = percent;
+        lastSourceWidth = sourceWidth;
+    }
+    return samples;
+}
+
 // Native world pixels enlarged at non-integer ratios. Coordinates match the camera's inverse transform.
 // Adaptive mode softens small gradients only; high-contrast edges stay crisp.
 template<bool rgb555, class Pixel>
@@ -136,12 +159,12 @@ void ScaleFractional(const Pixel* src, int stride, uint16_t* dst, int pitch, int
     if (!src || !dst || width <= 0 || height <= 0 || percent <= 100 || percent >= 200 || pitch < width) return;
     const int sw = (width * 100 + percent - 1) / percent, sh = (height * 100 + percent - 1) / percent;
     if (stride < sw) return;
+    const auto& samples = HorizontalSamples(width, percent, sw);
     for (int y = 0; y < height; ++y) {
         const int sy = y * 100 / percent, ny = std::min(sy + 1, sh - 1);
         const int fy = y * 100 % percent * 100 / percent;
         for (int x = 0; x < width; ++x) {
-            const int sx = x * 100 / percent, nx = std::min(sx + 1, sw - 1);
-            const int fx = x * 100 % percent * 100 / percent;
+            const auto [sx, nx, fx] = samples[x];
             const uint16_t a = static_cast<uint16_t>(src[sy * stride + sx]);
             uint16_t result = a;
             if (adaptive) {
