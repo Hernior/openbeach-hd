@@ -39,3 +39,26 @@ Fractional zoom reuses the horizontal sampling plan until the resolution or zoom
 scratch rows. Outline glyphs cache up to four coverage grids per mask (at most 4096 pixels per grid), independent of
 text color and background. These optimizations preserve the previous pixel arithmetic; they do not change art,
 quality presets, world state or saves. Measure frame times at Full HD and 4K with Quality and several panels open.
+
+## Future milestone: optional original HD character pipeline
+
+Deferred until the current HD upscaling, graphical quality and user interface work is completed and validated.
+Only then create a separate experimental branch, `feat/hd-character-pipeline`, from the stable HD baseline.
+Do not add these tools or dependencies to the current presentation branch.
+
+Evaluate an offline Blender pipeline that renders original, appropriately licensed rigged 3D characters into
+multi-angle animated 2D sprites at 2x and 4x resolution. Keep the existing renderer, simulation, saves and imported
+content compatibility. Start with a single optional original character and validate alignment, animation timing,
+visual quality, memory use and performance before expanding to clothing, portraits, character variation and
+additional original scenery or buildings.
+
+Candidate authoring tools (not yet tested with this engine):
+
+- [Humanoit](https://github.com/azakhary/humanoit): character modeling, clothing and rigged GLB export; first choice.
+- [Charbaby](https://github.com/directed-games/charbaby): experimental image-to-3D and portraits using authorized references.
+- [Mesh2Hair](https://github.com/vibegameengine/mesh-2-hair): optional hair grooming.
+- [Handcraft](https://github.com/kevintngo/handcraft): optional hand interaction animation clips.
+
+Check the licenses of software, dependencies, meshes, textures and animations separately before integrating or
+redistributing any output. Do not recreate or distribute original game assets. This is a future research milestone,
+not a requirement or implementation commitment for the current HD release.
