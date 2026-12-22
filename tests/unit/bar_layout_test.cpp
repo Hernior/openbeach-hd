@@ -4,6 +4,8 @@
 
 #include "unit_test.h"
 
+#include <utility>
+
 namespace {
 
 namespace bar = obl::bar_layout;
@@ -207,4 +209,39 @@ OBL_TEST_CASE("hd_text.replays_a_cached_glyph_only_on_unchanged_background")
     OBL_CHECK(pixels[0] != 0xffff && pixels[1] != 0xffff);
     pixels[0] = 0xf800;
     OBL_CHECK(Prepare(stamps, pixels, 2, 2, 2).empty() && pixels[0] == 0xf800);
+}
+
+OBL_TEST_CASE("bar_layout.progress_panel_preserves_rectangular_surface_and_hud_gap")
+{
+    const Restore restore;
+    bar::HudScale() = 0;
+    for (const auto& size : {std::pair{1280, 720}, std::pair{1920, 1080}, std::pair{2560, 1440}, std::pair{3840, 2160}}) {
+        const auto hud = bar::Hud(size.first, size.second);
+        const auto native = bar::ProgressNativeRect(9, hud.Top() - 96, 112, 84);
+        const auto g = bar::ProgressPanel(native, size.first, size.second);
+        OBL_CHECK(g.native.Width() == 112 && g.native.Height() == 84);
+        OBL_CHECK(g.ScreenY(native.bottom) == hud.Top() - 12);
+        OBL_CHECK(g.NativeX(g.ScreenX(native.right - 1)) == native.right - 1);
+        OBL_CHECK(g.NativeY(g.ScreenY(native.bottom - 1)) == native.bottom - 1);
+        const auto collapsed = bar::ProgressVisibleRect(g, false);
+        OBL_CHECK(collapsed.top == native.top + (g.percent > 100 ? bar::kProgressCollapsedOffset : 0));
+    }
+}
+
+OBL_TEST_CASE("bar_layout.progress_panel_copies_last_column_and_row")
+{
+    const Restore restore;
+    bar::HudScale() = 150;
+    constexpr int width = 200, height = 200;
+    const auto native = bar::ProgressNativeRect(9, 110, 6, 4);
+    const auto g = bar::ProgressPanel(native, width, height);
+    const uint16_t source[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24};
+    std::vector<uint16_t> dest(width * height);
+    bar::ScalePanelPixels(g, native, source, 6, dest.data(), width, width, height, 99);
+    const int right = g.ScreenX(native.right) - 1;
+    const int bottom = g.ScreenY(native.bottom) - 1;
+    OBL_CHECK(dest[bottom * width + right] == 24);
+    OBL_CHECK(dest[g.y * width + right] == 6);
+    OBL_CHECK(dest[bottom * width + g.x] == 19);
+    OBL_CHECK(dest[bottom * width + right + 1] == 0);
 }

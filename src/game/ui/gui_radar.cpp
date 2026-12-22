@@ -263,8 +263,10 @@ void CreateProgressBar(Progress* gui)
     gui->m_progressX0 = 9;
     gui->m_progressY0 = y;
 
-    gui->m_progressX1 = SpriteHeight(sprite) + 9;
-    gui->m_progressY1 = SpriteWidth(sprite) + y;
+    // The HD compositor must copy the entire rectangular cached sprite, not its transposed bounds.
+    const auto rect = bar_layout::ProgressNativeRect(gui->m_progressX0, y, SpriteWidth(sprite), SpriteHeight(sprite));
+    gui->m_progressX1 = rect.right;
+    gui->m_progressY1 = rect.bottom;
     SetProgressOrigin(gui, y);
     auto* button = button_facade::Construct(new ui::GuiButton(), gui->m_progressX0 + 4, gui->m_progressY0 + 0x45, gui->m_progressX1,
             gui->m_progressY1, gui_data::g_ProgressDownButtonGraphic, gui_data::kButtonNoText, gui_data::kToggleProgressSizeAction,
@@ -280,10 +282,24 @@ void CreateProgressBar(Progress* gui)
 void RelayoutProgressBar(Progress* gui)
 {
     const int y = ProgressY(gui);
+    const int deltaY = y - gui->m_progressY0;
     gui->m_progressY0 = y;
-    gui->m_progressY1 = SpriteWidth(gui->m_progressSprite) + y;
+    const auto rect = bar_layout::ProgressNativeRect(gui->m_progressX0, y, SpriteWidth(gui->m_progressSprite),
+            SpriteHeight(gui->m_progressSprite));
+    gui->m_progressX1 = rect.right;
+    gui->m_progressY1 = rect.bottom;
     SetWidgetPosition(gui->m_progressButton, Bounds(gui->m_progressButton).x0, y + 0x45);
     SetProgressOrigin(gui, y);
+    if (deltaY != 0) {
+        // Goal widgets use screen coordinates, so they must follow the panel when its origin changes.
+        if (auto* dialog = gui->m_progressDialog) {
+            dialog->Translate(0, deltaY);
+            dialog->SetOrigin(0, 0);
+            dialog->Invalidate();
+        }
+        gui->m_progressButton->Invalidate();
+        gui->m_progressDirty = 1;
+    }
 }
 
 void SetProgressDialog(Progress* gui, const char* name)

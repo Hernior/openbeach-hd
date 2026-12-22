@@ -220,9 +220,7 @@ inline bar_layout::PanelGeometry ProgressGeometry(const View& manager)
 {
     const auto& renderer = *manager.m_renderer;
     const bar_layout::PanelRect rect{manager.m_progressX0, manager.m_progressY0, manager.m_progressX1, manager.m_progressY1};
-    auto g = bar_layout::Panel(rect, renderer.m_width, renderer.m_height, bar_layout::PreferredScale(renderer.m_height), false);
-    if (g.percent > 100) g.y = std::max(0, rect.bottom - bar_layout::CeilDivide(rect.Height() * g.percent, 100));
-    return g;
+    return bar_layout::ProgressPanel(rect, renderer.m_width, renderer.m_height);
 }
 
 // GuiManager::UpdateProgressBarMouse: hover box of the progress bar and the mouse for its one or two widgets.
@@ -230,11 +228,24 @@ template<class Env> void UpdateProgressBarMouse(Env& env, View* manager, int x, 
 {
     manager->m_progressHovered = 0;
     if (!manager->m_progressVisible) return;
-    if (manager->m_renderer && bar_layout::HudScale() != 100) ProgressGeometry(*manager).ToNative(x, y);
-    if (x <= manager->m_progressX1 && manager->m_progressX0 <= x && y <= manager->m_progressY1 && manager->m_progressY0 <= y)
+    bar_layout::PanelRect bounds{manager->m_progressX0, manager->m_progressY0, manager->m_progressX1, manager->m_progressY1};
+    bool expanded = true;
+    if (manager->m_renderer && bar_layout::HudScale() != 100) {
+        const auto geometry = ProgressGeometry(*manager);
+        geometry.ToNative(x, y);
+        expanded = manager->m_progressBig || geometry.percent == 100;
+        bounds = bar_layout::ProgressVisibleRect(geometry, expanded);
+    }
+    if (x <= bounds.right && bounds.left <= x && y <= bounds.bottom && bounds.top <= y)
         manager->m_progressHovered = 1;
     env.WidgetMouse(manager->m_progressButton, x, y, state);
-    if (manager->m_progressDialog) env.WidgetMouse(manager->m_progressDialog, x, y, state);
+    if (manager->m_progressDialog) {
+        // A hidden goal row must not receive clicks through the collapsed strip.
+        if (expanded)
+            env.WidgetMouse(manager->m_progressDialog, x, y, state);
+        else
+            env.WidgetMouse(manager->m_progressDialog, bar_layout::kNowhere, bar_layout::kNowhere, kForcedButtonState);
+    }
 }
 
 // These are also used by the compositor, so the mouse sees exactly the enlarged artwork.
@@ -303,7 +314,7 @@ inline bool WheelOverGui(const View& manager, int x, int y)
         int nativeX = x, nativeY = y;
         const auto progress = ProgressGeometry(manager);
         progress.ToNative(nativeX, nativeY);
-        if (Contains(progress.native, nativeX, nativeY)) return true;
+        if (Contains(bar_layout::ProgressVisibleRect(progress, manager.m_progressBig != 0), nativeX, nativeY)) return true;
     }
     return false;
 }

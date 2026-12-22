@@ -895,3 +895,43 @@ OBL_TEST_CASE("UpdateMouse zooms only over the map in the normal mode")
     OBL_CHECK(env.zoomCalls == 1);
     OBL_CHECK(std::find(env.log.begin(), env.log.end(), "modeW") != env.log.end());
 }
+
+OBL_TEST_CASE("Progress panel uses its scaled rectangle and ignores hidden goal rows")
+{
+    struct RestoreScale {
+        int saved = obl::bar_layout::HudScale();
+        ~RestoreScale() { obl::bar_layout::HudScale() = saved; }
+    } restore;
+    obl::bar_layout::HudScale() = 150;
+    Fixture f;
+    f.render->m_width = 1920;
+    f.render->m_height = 1080;
+    f.view->m_progressVisible = 1;
+    f.view->m_progressBig = 1;
+    f.view->m_progressX0 = 9;
+    f.view->m_progressY0 = 824;
+    f.view->m_progressX1 = 121;
+    f.view->m_progressY1 = 908;
+    struct ProgressEnv {
+        std::vector<std::array<int, 3>> calls;
+        void WidgetMouse(Widget*, int x, int y, int state) { calls.push_back({x, y, state}); }
+    } env;
+    f.view->m_progressDialog = reinterpret_cast<Widget*>(&env);
+    const auto g = ProgressGeometry(*f.view);
+    const int x = g.ScreenX(120), y = g.ScreenY(835);
+    OBL_CHECK(WheelOverGui(*f.view, x, y));
+    UpdateProgressBarMouse(env, f.view, x, y, 1);
+    OBL_CHECK(f.view->m_progressHovered == 1 && env.calls.size() == 2);
+    OBL_CHECK((env.calls.back() == std::array<int, 3>{120, 835, 1}));
+
+    f.view->m_progressBig = 0;
+    OBL_CHECK(!WheelOverGui(*f.view, x, y));
+    UpdateProgressBarMouse(env, f.view, x, y, 1);
+    OBL_CHECK(f.view->m_progressHovered == 0 && env.calls.size() == 4);
+    OBL_CHECK((env.calls.back() == std::array<int, 3>{obl::bar_layout::kNowhere, obl::bar_layout::kNowhere, kForcedButtonState}));
+    const int stripY = g.ScreenY(900);
+    OBL_CHECK(WheelOverGui(*f.view, x, stripY));
+    UpdateProgressBarMouse(env, f.view, x, stripY, 1);
+    OBL_CHECK(f.view->m_progressHovered == 1 && env.calls.size() == 6);
+    OBL_CHECK((env.calls[4] == std::array<int, 3>{120, 900, 1}));
+}

@@ -170,6 +170,37 @@ inline PanelGeometry Panel(PanelRect native, int screenWidth, int screenHeight, 
     return g;
 }
 
+// The progress panel uses exactly the same dimensions as the cached sprite surface.
+inline PanelRect ProgressNativeRect(int x, int y, int width, int height)
+{
+    return {x, y, x + width, y + height};
+}
+
+// The goal panel grows upwards from its native bottom edge, not into the enlarged HUD.
+inline PanelGeometry ProgressPanel(PanelRect native, int width, int height)
+{
+    const auto hud = Hud(width, height);
+    auto g = Panel(native, width, height, PreferredScale(height), false);
+    if (g.percent > 100) {
+        const int bottom = std::min(native.bottom, hud.Top());
+        if (bottom > 0 && native.Height() > 0)
+            g.percent = std::max(100, std::min(g.percent, bottom * 100 / native.Height()));
+        if (g.percent == 100) return Panel(native, width, height, 100, false);
+        g.y = std::max(0, bottom - CeilDivide(native.Height() * g.percent, 100));
+    }
+    return g;
+}
+
+inline constexpr int kProgressCollapsedOffset = 0x41;
+
+inline PanelRect ProgressVisibleRect(const PanelGeometry& geometry, bool expanded)
+{
+    auto bounds = geometry.native;
+    if (!expanded && geometry.percent > 100)
+        bounds.top = std::min(bounds.bottom, bounds.top + kProgressCollapsedOffset);
+    return bounds;
+}
+
 inline PanelRect Union(PanelRect a, PanelRect b)
 {
     return {std::min(a.left, b.left), std::min(a.top, b.top), std::max(a.right, b.right), std::max(a.bottom, b.bottom)};

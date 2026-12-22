@@ -11,6 +11,8 @@ The automatic HUD now uses 175% at wide Full HD, leaving dialog sizing independe
 - Compare the default outline text to `HdFonts=0` at 1920×1080 and 2560×1440.
 - Open objectives, finance, guest/building information, tooltips and lists; check text size, clipping, accents, hover and clicks.
 - Switch HUD scale and resolution; inspect the minimap, scrolling text and menus.
+- Verify the full rectangular goal panel at each scale, including the right edge and bottom row; resize the window and check that
+  the panel stays above the HUD. Check that the collapsed strip does not block zoom over its hidden rows.
 - Check frame rate and frame pacing with several panels open. Scripted tests alone do not validate the system font or its visual quality.
 
 ## Scene filter (independent)

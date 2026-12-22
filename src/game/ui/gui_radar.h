@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/float_to_int.h"
+#include "game/ui/bar_layout.h"
 #include "core/zoom_levels.h"
 #include "game/ui/gui_manager_types.h"
 
@@ -164,7 +165,7 @@ inline int32_t ProgressBarY(uint32_t screenWidth, uint32_t screenHeight)
 // GuiManager::DrawProgressBar: where the panel sprite is drawn; the small strip (m_big = 0) lies 0x41 pixels lower.
 inline Point ProgressSpritePos(int32_t x, int32_t y, bool big)
 {
-    return {x, big ? y : y + 0x41};
+    return {x, big ? y : y + bar_layout::kProgressCollapsedOffset};
 }
 
 } // namespace obl::gui_radar
