@@ -8,6 +8,9 @@
 #include <optional>
 #include <string_view>
 #include <vector>
+#if defined(__SSE2__) || defined(_M_X64)
+#include <emmintrin.h>
+#endif
 
 // Presentation-only 2x scaling of packed RGB samples. A 32-bit source word can carry unrelated high bits;
 // only the low 16 bits are read. No source pixels are modified.
@@ -61,6 +64,37 @@ template<bool rgb555> inline uint16_t Corner(uint16_t center, uint16_t a, uint16
     return center;
 }
 
+#if defined(__SSE2__) || defined(_M_X64)
+// Eight packed samples at a time. Channel differences fit in signed 16-bit lanes.
+template<bool rgb555> inline __m128i Near8(__m128i a, __m128i b)
+{
+    const auto delta = [=](int shift) {
+        const auto mask = _mm_set1_epi16(31);
+        const auto x = _mm_and_si128(_mm_srl_epi16(a, _mm_cvtsi32_si128(shift)), mask);
+        const auto y = _mm_and_si128(_mm_srl_epi16(b, _mm_cvtsi32_si128(shift)), mask);
+        return _mm_sub_epi16(_mm_max_epi16(x, y), _mm_min_epi16(x, y));
+    };
+    const auto sum = _mm_add_epi16(delta(0), _mm_add_epi16(delta(rgb555 ? 10 : 11), delta(rgb555 ? 5 : 6)));
+    return _mm_cmplt_epi16(sum, _mm_set1_epi16(7));
+}
+
+inline __m128i Select8(__m128i mask, __m128i yes, __m128i no)
+{
+    return _mm_or_si128(_mm_and_si128(mask, yes), _mm_andnot_si128(mask, no));
+}
+
+template<bool rgb555> inline __m128i Corner8(__m128i e, __m128i a, __m128i b, __m128i na, __m128i nb, __m128i blocked)
+{
+    const auto average = [](__m128i x, __m128i y) {
+        const auto mask = _mm_set1_epi16(static_cast<short>(rgb555 ? 0x7bde : 0xf7de));
+        return _mm_add_epi16(_mm_and_si128(x, y), _mm_srli_epi16(_mm_and_si128(_mm_xor_si128(x, y), mask), 1));
+    };
+    const auto both = _mm_or_si128(_mm_and_si128(na, nb), _mm_andnot_si128(blocked, Near8<rgb555>(a, b)));
+    const auto single = Select8(na, a, Select8(nb, b, e));
+    return average(e, Select8(_mm_xor_si128(na, nb), single, Select8(both, average(a, b), e)));
+}
+#endif
+
 template<bool rgb555, bool adaptive, class Pixel>
 void Upscale(const Pixel* src, int srcStride, uint8_t* dst, size_t pitchBytes, int outWidth, int outHeight)
 {
@@ -72,6 +106,29 @@ void Upscale(const Pixel* src, int srcStride, uint8_t* dst, size_t pitchBytes, i
         auto* out0 = dst + static_cast<size_t>(y) * 2 * pitchBytes;
         auto* out1 = out0 + pitchBytes;
         for (int x = 0; x < width; ++x) {
+#if defined(__SSE2__) || defined(_M_X64)
+            if constexpr (adaptive && sizeof(Pixel) == 2) {
+                if (x > 0 && width - x > 8) {
+                    const auto read = [](const Pixel* p) { return _mm_loadu_si128(reinterpret_cast<const __m128i*>(p)); };
+                    const auto e = read(row + x), b = read(above + x), h = read(below + x);
+                    const auto d = read(row + x - 1), f = read(row + x + 1);
+                    const auto nd = Near8<rgb555>(e, d), nf = Near8<rgb555>(e, f);
+                    const auto blocked = _mm_or_si128(Near8<rgb555>(b, h), Near8<rgb555>(d, f));
+                    const auto write = [&](uint8_t* dest, __m128i v) {
+                        const auto nv = Near8<rgb555>(e, v);
+                        const auto l = Corner8<rgb555>(e, v, d, nv, nd, blocked);
+                        const auto r = Corner8<rgb555>(e, v, f, nv, nf, blocked);
+                        auto* ptr = reinterpret_cast<__m128i*>(dest + static_cast<size_t>(x) * 4);
+                        _mm_storeu_si128(ptr, _mm_unpacklo_epi16(l, r));
+                        _mm_storeu_si128(ptr + 1, _mm_unpackhi_epi16(l, r));
+                    };
+                    write(out0, b);
+                    write(out1, h);
+                    x += 7;
+                    continue;
+                }
+            }
+#endif
             const uint16_t e = static_cast<uint16_t>(row[x]);
             uint16_t top[2] = {e, e}, bottom[2] = {e, e};
             if constexpr (adaptive) {

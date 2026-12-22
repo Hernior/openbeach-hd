@@ -419,3 +419,19 @@ OBL_TEST_CASE("day_night.flat_light_blocks_match_direct_tones")
         OBL_CHECK(a == b);
     }
 }
+
+OBL_TEST_CASE("zoom_filter.adaptive_packed_matches_wide_source_with_odd_edges")
+{
+    std::array<uint16_t, 111> packed{};
+    std::array<uint32_t, 111> wide{};
+    for (unsigned i = 0; i < packed.size(); ++i) {
+        packed[i] = static_cast<uint16_t>((i % 5 ? 0x8200 : i * 7123) + i % 11);
+        wide[i] = 0x12340000u | packed[i];
+    }
+    for (bool rgb555 : {false, true}) {
+        std::array<uint8_t, 153 * 7> a{}, b{};
+        zoom_filter::Upscale2x(packed.data(), 37, a.data(), 153, 75, 7, rgb555, zoom_filter::Mode::Adaptive);
+        zoom_filter::Upscale2x(wide.data(), 37, b.data(), 153, 75, 7, rgb555, zoom_filter::Mode::Adaptive);
+        OBL_CHECK(a == b);
+    }
+}
