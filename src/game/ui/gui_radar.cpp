@@ -2,6 +2,7 @@
 #include "gui_widgets_image_bar.h"
 #include "game/ui/sprite_bank.h"
 #include "game/ui/renderer_api.h"
+#include "game/ui/bar_layout.h"
 #include "game/ui/line_draw.h"
 #include "gui_widgets.h"
 #include "game/ui/sprite.h"
@@ -77,8 +78,9 @@ void WriteViewRect(Manager* gui)
     const Rect widget = Bounds(gui->m_radarWidget);
     const auto* renderer = static_cast<ui::Renderer*>(gui->m_renderer);
     const auto* map = ui::GetMapView();
+    const auto hud = bar_layout::Hud(renderer->m_width, renderer->m_height);
     const ViewRect view = CalcViewRect(
-            widget, static_cast<uint32_t>(renderer->m_width), static_cast<uint32_t>(renderer->m_height), map->m_mapWidth, map->m_mapHeight);
+            widget, static_cast<uint32_t>(renderer->m_width), static_cast<uint32_t>(renderer->m_height - (hud.scaledHeight - hud.nativeHeight)), map->m_mapWidth, map->m_mapHeight);
     gui->m_viewX0 = view.x0;
     gui->m_viewY0 = view.y0;
     gui->m_viewX1 = view.x1;
@@ -215,8 +217,18 @@ void DrawRadar(Manager* gui)
     Line lines[4];
     const int count = CameraRectLines({gui->m_viewX0, gui->m_viewY0, gui->m_viewX1, gui->m_viewY1},
             static_cast<ui::Renderer*>(gui->m_renderer)->m_zoomLevel, Bounds(gui->m_radarWidget), lines);
+    const bool hd = bar_layout::HudScale() != 100;
+    const auto bounds = Bounds(gui->m_radarWidget);
+    if (hd) {
+        for (int i = 0; i < count; ++i) {
+            const auto& l = lines[i];
+            ui::pixel_primitives::DrawLine(gui->m_renderer, std::min(l.x0 + 1, bounds.x1 - 1), std::min(l.y0 + 1, bounds.y1 - 1),
+                    std::min(l.x1 + 1, bounds.x1 - 1), std::min(l.y1 + 1, bounds.y1 - 1), Pack(0, 0, 0));
+        }
+    }
     for (int i = 0; i < count; ++i)
-        ui::pixel_primitives::DrawLine(gui->m_renderer, lines[i].x0, lines[i].y0, lines[i].x1, lines[i].y1, gui->m_colorViewRect);
+        ui::pixel_primitives::DrawLine(gui->m_renderer, lines[i].x0, lines[i].y0, lines[i].x1, lines[i].y1,
+                hd ? Pack(255, 230, 0) : gui->m_colorViewRect);
 }
 
 // ---- progress bar (below the HUD, holds the scenario goal dialog) ----
@@ -233,7 +245,9 @@ void SetProgressOrigin(Progress* gui, int y)
 int ProgressY(const Progress* gui)
 {
     const auto* renderer = static_cast<const ui::Renderer*>(gui->m_renderer);
-    return ProgressBarY(static_cast<uint32_t>(renderer->m_width), static_cast<uint32_t>(renderer->m_height));
+    const auto hud = bar_layout::Hud(renderer->m_width, renderer->m_height);
+    return ProgressBarY(static_cast<uint32_t>(renderer->m_width), static_cast<uint32_t>(renderer->m_height))
+            - (hud.scaledHeight - hud.nativeHeight);
 }
 
 void CreateProgressBar(Progress* gui)
@@ -249,8 +263,10 @@ void CreateProgressBar(Progress* gui)
     gui->m_progressX0 = 9;
     gui->m_progressY0 = y;
 
-    gui->m_progressX1 = SpriteHeight(sprite) + 9;
-    gui->m_progressY1 = SpriteWidth(sprite) + y;
+    // The HD compositor must copy the entire rectangular cached sprite, not its transposed bounds.
+    const auto rect = bar_layout::ProgressNativeRect(gui->m_progressX0, y, SpriteWidth(sprite), SpriteHeight(sprite));
+    gui->m_progressX1 = rect.right;
+    gui->m_progressY1 = rect.bottom;
     SetProgressOrigin(gui, y);
     auto* button = button_facade::Construct(new ui::GuiButton(), gui->m_progressX0 + 4, gui->m_progressY0 + 0x45, gui->m_progressX1,
             gui->m_progressY1, gui_data::g_ProgressDownButtonGraphic, gui_data::kButtonNoText, gui_data::kToggleProgressSizeAction,
@@ -266,10 +282,24 @@ void CreateProgressBar(Progress* gui)
 void RelayoutProgressBar(Progress* gui)
 {
     const int y = ProgressY(gui);
+    const int deltaY = y - gui->m_progressY0;
     gui->m_progressY0 = y;
-    gui->m_progressY1 = SpriteWidth(gui->m_progressSprite) + y;
+    const auto rect = bar_layout::ProgressNativeRect(gui->m_progressX0, y, SpriteWidth(gui->m_progressSprite),
+            SpriteHeight(gui->m_progressSprite));
+    gui->m_progressX1 = rect.right;
+    gui->m_progressY1 = rect.bottom;
     SetWidgetPosition(gui->m_progressButton, Bounds(gui->m_progressButton).x0, y + 0x45);
     SetProgressOrigin(gui, y);
+    if (deltaY != 0) {
+        // Goal widgets use screen coordinates, so they must follow the panel when its origin changes.
+        if (auto* dialog = gui->m_progressDialog) {
+            dialog->Translate(0, deltaY);
+            dialog->SetOrigin(0, 0);
+            dialog->Invalidate();
+        }
+        gui->m_progressButton->Invalidate();
+        gui->m_progressDirty = 1;
+    }
 }
 
 void SetProgressDialog(Progress* gui, const char* name)

@@ -48,10 +48,15 @@ OBL_TEST_CASE("settings text: every language fits the layout and the font")
     for (unsigned language = 0; language < text_load::kLanguageCount; ++language) {
         const words::Texts& t = words::ForLanguage(language);
         CheckFits(language, "subtitle", t.subtitle, kSubtitleColumns);
-        for (const char* label : {t.language, t.languageHint, t.onlyLanguageHint, t.display, t.switchHint, t.switchHintMac, t.size,
-                     t.sizeHint, t.mouse, t.mouseHint, t.frameCap, t.frameCapHint, t.vsyncHint, t.movie, t.movieHint, t.show, t.showHint})
+        for (const char* label : {t.language, t.languageHint, t.onlyLanguageHint, t.display, t.switchHint, t.switchHintMac, t.resolution,
+                     t.resolutionHint, t.size, t.sizeHint, t.filter, t.filterHint, t.interfaceScale, t.interfaceScaleHint,
+                     t.wheelZoom, t.wheelZoomHint, t.zoomQuality, t.zoomQualityHint,
+                     t.preset, t.presetHint, t.menuScale, t.menuScaleHint, t.hdFonts, t.hdFontsHint, t.sceneFilter, t.sceneFilterHint,
+                     t.mouse, t.mouseHint, t.frameCap, t.frameCapHint, t.vsyncHint, t.movie, t.movieHint, t.show, t.showHint})
             CheckFits(language, "label or hint", label, kLabelColumns);
-        for (const char* value : {t.window, t.fullscreen, t.on, t.off, t.unlimited, t.matchDisplay, words::LanguageName(language)})
+        for (const char* value : {t.window, t.fullscreen, t.on, t.off, t.unlimited, t.matchDisplay, t.filterAuto, t.filterNearest, t.filterLinear,
+                     t.wheelNormal, t.wheelPrecise, t.wheelFast, t.zoomAdaptive, t.zoomLegacy,
+                     t.presetPerformance, t.presetBalanced, t.presetQuality, t.presetCustom, t.followHud, words::LanguageName(language)})
             CheckFits(language, "value", value, kValueColumns);
         CheckFits(language, "keys", t.keys, kKeyColumns);
         CheckFits(language, "quit", t.quit, kQuitColumns);

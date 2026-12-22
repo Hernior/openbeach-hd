@@ -121,7 +121,7 @@ int32_t* Base::GetTilePosition(int32_t* out) const
     return acc::GetTilePosition(*this, out, env);
 }
 
-void Base::GetVariableText(const char* key, Char16* out)
+void Base::GetVariableText(const char* key, Char16* /*out*/)
 {
     VariableTextEnv env;
     acc::GetVariableText(*this, key, env);

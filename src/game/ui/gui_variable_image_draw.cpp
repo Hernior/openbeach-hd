@@ -126,7 +126,7 @@ public:
     {
         return object::building_api::GetAverageFemaleIntensity(static_cast<const object::Building*>(building));
     }
-    uint32_t BuildingCount() const override { return game::GetObjectManager()->m_buildings.size(); }
+    uint32_t BuildingCount() const override { return static_cast<uint32_t>(game::GetObjectManager()->m_buildings.size()); }
     const void* BuildingAt(uint32_t index) const override { return game::GetObjectManager()->m_buildings[index]; }
     bool EventIntensity(const void* provider, uint32_t slot, bool female, float& intensity) const override
     {

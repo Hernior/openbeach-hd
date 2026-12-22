@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/zoom_levels.h"
+
 #include "core/ascii_case.h"
 #include "game/objects/object_base.h"
 
@@ -268,11 +270,11 @@ constexpr int ToggledSelection(int selection, int objectId)
 // Zoom level (0 closest .. 2 farthest) the ZoomIn / ZoomOut button asks for, -1 when the level is already at the end.
 constexpr int ZoomInRequest(int level)
 {
-    return level == 1 ? 0 : level == 2 ? 1 : -1;
+    return level == 1 || zoom_levels::Intermediate(level) ? 0 : level == 2 ? 1 : -1;
 }
 constexpr int ZoomOutRequest(int level)
 {
-    return level == 0 ? 1 : level == 1 ? 2 : -1;
+    return level == 0 || zoom_levels::Intermediate(level) ? 1 : level == 1 ? 2 : -1;
 }
 
 template<class Env> void TogglePanel(Env& env, Panel panel)

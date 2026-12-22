@@ -59,6 +59,25 @@ OBL_TEST_CASE("settings view: the window speaks the language selected in it")
     OBL_CHECK_EQ(model.Text(view::FrameCap).value, cap);
 }
 
+OBL_TEST_CASE("settings view: the graphics filter can be selected in windowed and fullscreen modes")
+{
+    view::Model model(SixLanguages(0));
+    OBL_CHECK_EQ(model.Text(view::Filter).value, std::string("Automatic"));
+    model.Change(view::Filter, 1);
+    OBL_CHECK(model.Values().presentFilter == config::PresentFilter::Nearest);
+    OBL_CHECK_EQ(model.Text(view::Filter).value, std::string("Crisp"));
+    model.Change(view::Display, 1);
+    OBL_CHECK(!model.Values().windowed);
+    OBL_CHECK(model.Text(view::Filter).enabled);
+    model.Change(view::Filter, 1);
+    OBL_CHECK(model.Values().presentFilter == config::PresentFilter::Linear);
+    OBL_CHECK_EQ(model.Text(view::Filter).value, std::string("Smooth"));
+    model.Change(view::Filter, 1);
+    OBL_CHECK(model.Values().presentFilter == config::PresentFilter::Automatic);
+    const SDL_FRect box = view::ValueBox(view::Filter);
+    OBL_CHECK(view::HitTest(box.x + box.w / 2, box.y + box.h / 2) == view::Filter);
+}
+
 OBL_TEST_CASE("settings view: display pacing can be selected")
 {
     // From the 60 FPS option in either build: match display sits two steps before it, unlimited one after that.
@@ -98,7 +117,7 @@ OBL_TEST_CASE("settings view: the window is one and a half times the desktop sca
     OBL_CHECK_EQ(view::WindowScale(1.25f, 1920, 1040), 2.0f);
     OBL_CHECK_EQ(view::WindowScale(1.5f, 2560, 1400), 2.5f);
     OBL_CHECK_EQ(view::WindowScale(2.0f, 3840, 2100), 3.0f);
-    OBL_CHECK_EQ(view::WindowScale(2.0f, 1920, 1040), 2.5f); // 3x would not fit
+    OBL_CHECK_EQ(view::WindowScale(2.0f, 1920, 1040), 2.0f); // 2.5x would not fit
     OBL_CHECK_EQ(view::WindowScale(1.0f, 640, 480), 1.0f);
     OBL_CHECK_EQ(view::WindowScale(0.0f, 0, 0), 1.5f);
 }
@@ -136,4 +155,84 @@ OBL_TEST_CASE("settings view: each language draws its own window")
         }
     }
     SDL_DestroySurface(english);
+}
+
+OBL_TEST_CASE("settings view: resolution offers the monitor and compatible sizes")
+{
+    view::Model model(SixLanguages(0), {1920, 1080});
+    OBL_CHECK_EQ(model.Text(view::Resolution).value, std::string("Auto 1920x1080"));
+    model.Change(view::Resolution, -1);
+    OBL_CHECK_EQ(model.Values().resolution, std::string("1920x1080"));
+    model.Change(view::Resolution, 1);
+    OBL_CHECK_EQ(model.Values().resolution, std::string("auto"));
+    model.Change(view::Resolution, 1);
+    OBL_CHECK_EQ(model.Values().resolution, std::string("640x480"));
+    model.Change(view::Display, 1);
+    OBL_CHECK(model.Text(view::Resolution).enabled);
+    OBL_CHECK(!model.Text(view::Size).enabled);
+    OBL_CHECK(!view::Model(SixLanguages(0)).Text(view::Resolution).enabled);
+}
+
+OBL_TEST_CASE("settings view: interface scale is independent of window and resolution")
+{
+    view::Model model(SixLanguages(0), {1920, 1080});
+    OBL_CHECK_EQ(model.Text(view::InterfaceScale).value, std::string("Automatic"));
+    model.Change(view::InterfaceScale, -1);
+    OBL_CHECK_EQ(model.Text(view::InterfaceScale).value, std::string("250%"));
+    OBL_CHECK_EQ(model.Values().hudScale, 250);
+    model.Change(view::InterfaceScale, 3);
+    OBL_CHECK_EQ(model.Values().hudScale, 125);
+    model.Change(view::Display, 1);
+    model.Change(view::Resolution, 1);
+    OBL_CHECK(model.Text(view::InterfaceScale).enabled);
+    OBL_CHECK_EQ(model.Values().hudScale, 125);
+    OBL_CHECK_EQ(model.Values().scale, 1.0);
+    const auto box = view::ValueBox(view::InterfaceScale);
+    OBL_CHECK_EQ(view::HitTest(box.x + box.w / 2, box.y + box.h / 2), static_cast<int>(view::InterfaceScale));
+}
+
+OBL_TEST_CASE("settings view: camera controls and zoom quality are separate")
+{
+    view::Model model(SixLanguages(0), {1920, 1080});
+    OBL_CHECK_EQ(model.Text(view::WheelZoom).value, std::string("Normal"));
+    model.Change(view::WheelZoom, 1);
+    OBL_CHECK_EQ(model.Text(view::WheelZoom).value, std::string("Precise"));
+    OBL_CHECK_EQ(config::WheelZoomUnits(model.Values().wheelZoom), 240);
+    model.Change(view::WheelZoom, 1);
+    OBL_CHECK_EQ(config::WheelZoomUnits(model.Values().wheelZoom), 60);
+    model.Change(view::WheelZoom, 1);
+    OBL_CHECK_EQ(config::WheelZoomUnits(model.Values().wheelZoom), 0);
+    model.Change(view::ZoomQuality, 1);
+    OBL_CHECK(model.Values().zoomFilter == zoom_filter::Mode::Nearest);
+    OBL_CHECK_EQ(model.Text(view::ZoomQuality).value, std::string("Crisp"));
+    OBL_CHECK_EQ(model.Values().hudScale, 0);
+}
+
+OBL_TEST_CASE("settings view: presets are editable and HUD and menu scales are independent")
+{
+    view::Model model(SixLanguages(0), {1920, 1080});
+    OBL_CHECK_EQ(model.Text(view::Preset).value, std::string("Quality"));
+    model.Change(view::Preset, 1);
+    OBL_CHECK_EQ(model.Text(view::Preset).value, std::string("Performance"));
+    OBL_CHECK(!model.Values().sceneFilter && model.Values().hdFonts);
+    model.Change(view::MenuSize, 2);
+    OBL_CHECK(model.Values().menuScale == 100 && model.Values().hudScale == 0);
+    model.Change(view::OutlineFonts, 1);
+    OBL_CHECK(!model.Values().hdFonts);
+    OBL_CHECK_EQ(model.Text(view::Preset).value, std::string("Custom"));
+    for (int row = 0; row < view::kRowCount; ++row) {
+        const auto rect = view::ValueBox(row);
+        OBL_CHECK(view::HitTest(rect.x + rect.w / 2, rect.y + rect.h / 2) == row);
+        OBL_CHECK(rect.y + rect.h < view::kHeight);
+    }
+}
+
+OBL_TEST_CASE("settings view: FPS display is independently selectable")
+{
+    view::Model model(SixLanguages(0), {1920, 1080});
+    OBL_CHECK(!model.Values().showFps);
+    model.Change(view::FpsDisplay, 1);
+    OBL_CHECK(model.Values().showFps);
+    model.Change(view::FpsDisplay, 1);
+    OBL_CHECK(!model.Values().showFps);
 }

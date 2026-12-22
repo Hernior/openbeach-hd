@@ -23,7 +23,12 @@ std::string Narrow(const char16_t* units, size_t count)
         ascii = ascii && units[length] < 0x80;
         ++length;
     }
-    if (ascii || length == 0) return std::string(units, units + length);
+    if (ascii || length == 0) {
+        std::string result;
+        result.reserve(length);
+        for (size_t i = 0; i < length; ++i) result.push_back(static_cast<char>(units[i]));
+        return result;
+    }
     // The conversion used the system ANSI code page; now it is the game's fixed one (code_page.h); keys in the shipped files
     // are ASCII, so this only matters for mods.
     return code_page::Narrow(std::u16string_view(units, length));

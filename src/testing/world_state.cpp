@@ -345,7 +345,7 @@ bool ExecuteWorldStateCommand(const std::string& name, const std::vector<std::st
             OBL_LOG("autotest: FAILED staff-sack %s: no such member", args[0].c_str());
             return true;
         }
-        constexpr size_t kSackSlot = 28;
+
         static_cast<object::Staff*>(member)->Sack();
         OBL_LOG("autotest: staff-sack %s id=%u state=%d", args[0].c_str(), member->m_id, member->m_state);
     } else if (name == "staff-setvar" && (args.size() == 3 || args.size() == 4) && (args.size() == 3 || Integer(args[3], x))) {
@@ -372,7 +372,7 @@ bool ExecuteWorldStateCommand(const std::string& name, const std::vector<std::st
             OBL_LOG("autotest: FAILED staff-setvar %s: no such member or bad value", args[0].c_str());
             return true;
         }
-        constexpr size_t kSetVariableSlot = 7;
+
         member->SetVariable(args[1].c_str(), &word);
         OBL_LOG("autotest: staff-setvar %s id=%u %s=0x%08x", args[0].c_str(), member->m_id, args[1].c_str(), word);
     } else if (name == "building-setvar" && (args.size() == 2 || args.size() == 3)) {
@@ -408,7 +408,7 @@ bool ExecuteWorldStateCommand(const std::string& name, const std::vector<std::st
             OBL_LOG("autotest: FAILED building-setvar %s: no such building or bad value", args[0].c_str());
             return true;
         }
-        constexpr size_t kSetVariableSlot = 7;
+
         building->SetVariable(args[0].c_str(), &word);
         const float eventPrice = building->m_events ? building->m_events->m_slots[0].m_price : -1.0f;
         OBL_LOG("autotest: building-setvar id=%u user_repair=%d repair=%d beer_strength=%g price0=%g price1=%g cost0=%g cost1=%g "
@@ -430,7 +430,7 @@ bool ExecuteWorldStateCommand(const std::string& name, const std::vector<std::st
             OBL_LOG("autotest: FAILED staff-gettext %s: no such member", args[0].c_str());
             return true;
         }
-        constexpr size_t kGetVariableTextSlot = 6;
+
         Char16 text[512] = {};
         member->GetVariableText(args[1].c_str(), text);
         std::string narrow;

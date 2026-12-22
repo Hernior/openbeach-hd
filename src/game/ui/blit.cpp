@@ -1,4 +1,5 @@
 #include "blit.h"
+#include "core/zoom_filter.h"
 
 #include <algorithm>
 #include <cmath>
@@ -888,6 +889,48 @@ void Water(uint32_t* dst, const uint32_t* src, const uint8_t* mask, WaterRect r,
                 case 4: color = 0xffff; break;
                 }
                 value = (halfRes ? 0 : value & 0xffff0000u) | (color & 0xffff);
+            }
+            const int dx = (halfRes ? static_cast<uint32_t>(r.dstX) >> 1 : r.dstX) + (halfRes ? x / 2 : x);
+            dst[dy * r.dstPitch + dx] = value;
+        }
+    }
+}
+
+void WaterSmooth(uint32_t* dst, const uint32_t* src, const uint8_t* mask, const uint8_t* next, WaterRect r,
+        Masks masks, WaterColors colors, bool halfRes, bool rgb555, int weight)
+{
+    if (!dst || !src || !mask || !next) return;
+    const uint32_t rows = halfRes ? r.height / 2 : r.height;
+    for (uint32_t y = 0; y < rows; ++y) {
+        const uint32_t sy = r.srcY + y * (halfRes ? 2 : 1);
+        const int dy = (halfRes ? static_cast<uint32_t>(r.dstY) >> 1 : r.dstY) + y;
+        for (uint32_t x = 0; x < r.width; x += halfRes ? 2 : 1) {
+            const auto offset = sy * r.srcPitch + r.srcX + x;
+            if (!halfRes && (x & 7) == 0 && r.width - x >= 8) {
+                uint64_t currentBits, nextBits;
+                std::memcpy(&currentBits, mask + offset, sizeof(currentBits));
+                std::memcpy(&nextBits, next + offset, sizeof(nextBits));
+                if ((currentBits | nextBits) == 0) {
+                    // Overlapping surfaces must retain forward copy semantics.
+                    auto* target = dst + dy * r.dstPitch + r.dstX + x;
+                    for (int j = 0; j < 8; ++j) target[j] = src[offset + j];
+                    x += 7;
+                    continue;
+                }
+            }
+            uint32_t value = src[offset];
+            if (!(value & 0x10000u)) {
+                const uint16_t base = static_cast<uint16_t>(value);
+                uint16_t color = base;
+                const bool first = mask[offset] != 0, second = next[offset] != 0;
+                const int alpha = first == second ? (first ? 100 : 0) : (first ? 100 - weight : weight);
+                if (alpha > 0) {
+                    const auto sparkle = static_cast<uint16_t>(((base & masks.half) >> 1) +
+                            ((base & masks.quarter) >> 2) + colors.quarterWhite);
+                    color = alpha >= 100 ? sparkle : rgb555 ? zoom_filter::Blend<true>(base, sparkle, alpha)
+                                                             : zoom_filter::Blend<false>(base, sparkle, alpha);
+                }
+                value = (halfRes ? 0 : value & 0xffff0000u) | color;
             }
             const int dx = (halfRes ? static_cast<uint32_t>(r.dstX) >> 1 : r.dstX) + (halfRes ? x / 2 : x);
             dst[dy * r.dstPitch + dx] = value;

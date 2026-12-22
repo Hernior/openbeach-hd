@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/zoom_filter.h"
+
 #include <cstdint>
 
 // Pixel loops of the day/night present (PresentDayNight) and its six variants: the scene buffer (low 16 bits colour, high 16 bits depth)
@@ -28,6 +30,8 @@ struct Frame {
     const uint8_t* light = nullptr; // the light buffer, one byte per scene pixel (Lightmap only)
     const uint16_t* tones = nullptr; // the weather tone tables
     const uint8_t* shimmer = nullptr; // kShimmerBytes (NormalWeather only)
+    zoom_filter::Mode zoomFilter = zoom_filter::Mode::Legacy; // only used when doubled
+    bool smoothLighting = false; // edge-aware interpolation of nearby light levels
 };
 
 // Writes the presented rows into `dest` (`pitchBytes` per row). Reads one pixel left of each row start but the first and up to 255

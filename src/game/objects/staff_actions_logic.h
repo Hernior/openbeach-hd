@@ -20,7 +20,7 @@ inline messages::Message StateMessage(const object::Base& employee, uint32_t rec
     return message;
 }
 
-template<class T, class Env> void Leave(T& employee, Env& env)
+template<class T, class Env> void Leave(T& /*employee*/, Env& env)
 {
     env.SetState(0x4c);
     env.EnterState(0x4c);

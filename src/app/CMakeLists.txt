@@ -461,6 +461,7 @@ target_sources(openbeach PRIVATE
     ${PROJECT_SOURCE_DIR}/src/platform/import_redirect.cpp
     ${PROJECT_SOURCE_DIR}/src/platform/import_redirect.h
     ${PROJECT_SOURCE_DIR}/src/platform/renderer_surface.cpp
+    ${PROJECT_SOURCE_DIR}/src/platform/hd_font.cpp
     ${PROJECT_SOURCE_DIR}/src/platform/renderer_display.cpp
     ${PROJECT_SOURCE_DIR}/src/platform/renderer_display.h
     ${PROJECT_SOURCE_DIR}/src/platform/frame_limiter.cpp
@@ -494,6 +495,6 @@ target_include_directories(openbeach PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${pl_mp
 # Third-party decoder: keep its own warnings out of the /W4 build log.
 set_source_files_properties(../platform/pl_mpeg_impl.c PROPERTIES COMPILE_OPTIONS "/W0")
 set_source_files_properties(../platform/dr_mp3_impl.c PROPERTIES COMPILE_OPTIONS "/W0")
-target_link_libraries(openbeach PUBLIC obl_common obl_convert nlohmann_json::nlohmann_json SDL3::SDL3-static dbghelp winhttp)
+target_link_libraries(openbeach PUBLIC obl_common obl_convert nlohmann_json::nlohmann_json SDL3::SDL3-static dbghelp winhttp gdi32)
 include(${CMAKE_SOURCE_DIR}/cmake/embedded_icon.cmake)
 obl_embedded_icon(openbeach)

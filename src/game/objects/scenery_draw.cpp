@@ -1,3 +1,4 @@
+#include "core/zoom_levels.h"
 #include "game/ui/renderer_api.h"
 #include "game/objects/guest.h"
 #include "game/ui/sprite_anim.h"
@@ -112,7 +113,7 @@ void Draw(Scenery& s, int kind)
         auto* renderer = GetRenderer();
         if (!obl::ui::renderer::ClipRect(renderer, &xy[0], &xy[1], &l, &t, &w, &h)) return;
         auto* frame = (anim)->GetFrame(0, sprite->m_direction);
-        const int zoom = renderer->m_zoomLevel;
+        const int zoom = zoom_levels::Native(renderer->m_zoomLevel);
         if (zoom == 0 || zoom == 1 || zoom == 2) {
             if (light->m_sprite->IsScaled())
                 blit::RleToBytesScaled(renderer->m_lightBuffer, frame,

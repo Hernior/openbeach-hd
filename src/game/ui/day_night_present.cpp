@@ -2,6 +2,10 @@
 
 #include <cstddef>
 #include <cstring>
+#include <vector>
+#if defined(__SSE2__) || defined(_M_X64)
+#include <emmintrin.h>
+#endif
 
 namespace obl::day_night {
 namespace {
@@ -36,6 +40,29 @@ template<bool k555> uint16_t Blend(const Tone& a, const Tone& b)
     return static_cast<uint16_t>(red + blue + green);
 }
 
+// Ease one- or two-level light transitions on similar surface colours. Use the centre pixel's colour
+// for every tone lookup so no texture or shadow outline is copied across an edge.
+template<bool k555> uint16_t SmoothLit(const Frame& f, const uint32_t* src, const uint8_t* light, int x, int width, int bias)
+{
+    const uint16_t color = static_cast<uint16_t>(src[x]);
+    const int level = light[x + bias];
+    const uint16_t center = Lookup<k555>(f.tones, color, static_cast<uint16_t>(level << 7)).Sum();
+    if ((x == 0 || light[x+bias-1] == level) && (x+1 >= width || light[x+bias+1] == level)) return center;
+    uint16_t nearby[2]{};
+    int count = 0;
+    for (int step : {-1, 1}) {
+        const int n = x + step;
+        if (n < 0 || n >= width) continue;
+        const int diff = std::abs(static_cast<int>(light[n + bias]) - level);
+        if (diff == 0 || diff > 2 || !zoom_filter::Near<k555>(color, static_cast<uint16_t>(src[n]))) continue;
+        const uint16_t tone = Lookup<k555>(f.tones, color, static_cast<uint16_t>(light[n + bias] << 7)).Sum();
+        if (zoom_filter::Near<k555>(center, tone)) nearby[count++] = tone;
+    }
+    if (!count) return center;
+    const uint16_t target = count == 2 ? zoom_filter::Blend<k555>(nearby[0], nearby[1], 50) : nearby[0];
+    return zoom_filter::Blend<k555>(center, target, 35);
+}
+
 inline void Store(uint8_t* row, int pixel, uint16_t value)
 {
     std::memcpy(row + pixel * 2, &value, 2);
@@ -44,6 +71,22 @@ inline void Store(uint8_t* row, int pixel, uint16_t value)
 inline uint16_t Color(const uint32_t* p)
 {
     return static_cast<uint16_t>(*p & 0xffff);
+}
+
+// A flat light run (including its two neighbours) needs no edge blending.
+inline bool FlatLight(const uint8_t* light, int x, int width)
+{
+#if defined(__SSE2__) || defined(_M_X64)
+    if (width - x < 16) return false;
+    const auto levels = _mm_loadu_si128(reinterpret_cast<const __m128i*>(light + x));
+    return _mm_movemask_epi8(_mm_cmpeq_epi8(levels, _mm_set1_epi8(static_cast<char>(light[x])))) == 0xffff &&
+            (!x || light[x - 1] == light[x]) && (x + 16 == width || light[x + 16] == light[x]);
+#else
+    (void)light;
+    (void)x;
+    (void)width;
+    return false;
+#endif
 }
 
 // Zoom 0: one scene pixel becomes two columns (the blend with its left neighbour, then the plain tone) written to two rows.
@@ -91,6 +134,40 @@ template<bool k555> void PresentDoubled(const Frame& f, const uint8_t* shimmer, 
     }
 }
 
+// Apply the same weather, heat shimmer and light lookup used by the plain column of the old doubled loop,
+// then scale the tinted native image in both dimensions. The filter never sees depth or the HUD.
+template<bool k555> void PresentFiltered(const Frame& f, const uint8_t* shimmer, bool useLight, uint8_t* dest, uint32_t pitch)
+{
+    const int halfWidth = f.width / 2, rows = PresentedRows(f);
+    thread_local std::vector<uint16_t> native;
+    native.resize(static_cast<size_t>(halfWidth) * rows);
+    int shimmerRow = 0;
+    for (int y = 0; y < rows; ++y) {
+        const uint32_t* src = f.scene + static_cast<std::ptrdiff_t>(y) * f.width;
+        const uint8_t* lightRow = useLight ? f.light + static_cast<std::ptrdiff_t>(y) * f.width : nullptr;
+        auto* out = native.data() + static_cast<size_t>(y) * halfWidth;
+        for (int x = 0; x < halfWidth; ++x) {
+            if (useLight && f.smoothLighting && (x & 15) == 0 && FlatLight(lightRow + 1, x, halfWidth)) {
+                const auto* table = f.tones + (lightRow[x + 1] << 7);
+                for (int j = 0; j < 16; ++j)
+                    out[x + j] = Lookup<k555>(table, Color(src + x + j), 0).Sum();
+                x += 15;
+                continue;
+            }
+            int index = x;
+            if (shimmer) index += shimmer[shimmerRow + ((x - halfWidth) & 0x1f)];
+            const uint16_t shift = useLight ? static_cast<uint16_t>(lightRow[x + 1] << 7) : 0;
+            out[x] = useLight && f.smoothLighting ? SmoothLit<k555>(f, src, lightRow, x, halfWidth, 1)
+                                                    : Lookup<k555>(f.tones, Color(src + index), shift).Sum();
+        }
+        if (shimmer) {
+            shimmerRow += kShimmerRowBytes;
+            if (shimmerRow >= kShimmerBytes) shimmerRow = 0;
+        }
+    }
+    zoom_filter::Upscale2x(native.data(), halfWidth, dest, pitch, f.width, f.height - f.bottomTrim, k555, f.zoomFilter);
+}
+
 // Other zoom levels: 1:1, two scene pixels per loop pass. HeatWave jitters the pair's pixels independently (the first one reads shimmer
 // entry `column + 1`, the second `column`).
 template<bool k555> void PresentScaled(const Frame& f, const uint8_t* shimmer, bool useLight, uint8_t* dest, uint32_t pitch)
@@ -102,6 +179,13 @@ template<bool k555> void PresentScaled(const Frame& f, const uint8_t* shimmer, b
         const uint8_t* lightRow = useLight ? f.light + static_cast<std::ptrdiff_t>(y) * f.width : nullptr;
         uint8_t* out = dest + static_cast<size_t>(y) * pitch;
         for (int x = 0; x < f.width; x += 2) {
+            if (useLight && f.smoothLighting && (x & 15) == 0 && FlatLight(lightRow, x, f.width)) {
+                const auto* table = f.tones + (lightRow[x] << 7);
+                for (int j = 0; j < 16; ++j)
+                    Store(out, x + j, Lookup<k555>(table, Color(src + x + j), 0).Sum());
+                x += 14;
+                continue;
+            }
             int first = x, second = x + 1;
             if (shimmer) {
                 first += shimmer[shimmerRow + (((x - f.width) & 0x1f) + 1)];
@@ -109,8 +193,13 @@ template<bool k555> void PresentScaled(const Frame& f, const uint8_t* shimmer, b
             }
             const uint16_t firstShift = useLight ? static_cast<uint16_t>(lightRow[x] << 7) : 0;
             const uint16_t secondShift = useLight ? static_cast<uint16_t>(lightRow[x + 1] << 7) : 0;
-            Store(out, x, Lookup<k555>(f.tones, Color(src + first), firstShift).Sum());
-            Store(out, x + 1, Lookup<k555>(f.tones, Color(src + second), secondShift).Sum());
+            if (useLight && f.smoothLighting) {
+                Store(out, x, SmoothLit<k555>(f, src, lightRow, x, f.width, 0));
+                Store(out, x + 1, SmoothLit<k555>(f, src, lightRow, x + 1, f.width, 0));
+            } else {
+                Store(out, x, Lookup<k555>(f.tones, Color(src + first), firstShift).Sum());
+                Store(out, x + 1, Lookup<k555>(f.tones, Color(src + second), secondShift).Sum());
+            }
         }
         if (shimmer) {
             shimmerRow += kShimmerRowBytes;
@@ -149,7 +238,12 @@ void Present(Variant variant, const Frame& frame, uint8_t* dest, uint32_t pitchB
     if (PresentedRows(frame) == 0 || (frame.doubled && (static_cast<uint32_t>(frame.width) >> 1) == 0)) return;
     const uint8_t* shimmer = variant == Variant::NormalWeather ? frame.shimmer : nullptr;
     const bool useLight = variant == Variant::Lightmap;
-    if (frame.doubled) {
+    if (frame.doubled && frame.zoomFilter != zoom_filter::Mode::Legacy) {
+        if (frame.rgb555)
+            PresentFiltered<true>(frame, shimmer, useLight, dest, pitchBytes);
+        else
+            PresentFiltered<false>(frame, shimmer, useLight, dest, pitchBytes);
+    } else if (frame.doubled) {
         if (frame.rgb555)
             PresentDoubled<true>(frame, shimmer, useLight, dest, pitchBytes);
         else

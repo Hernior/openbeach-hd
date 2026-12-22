@@ -15,7 +15,7 @@ struct ColorTexture {
 
 struct RleRect {
     int pitch, x, y, width, height, left, top, right, bottom;
-    ColorTexture rgba;
+    ColorTexture rgba{};
 };
 
 struct Masks {
@@ -75,6 +75,9 @@ struct WaterRect {
 // walks bottom-up and loads pixel pairs before storing. Mask storage is separate.
 // HalfRes drops source depth for water pixels only.
 void Water(uint32_t* dst, const uint32_t* src, const uint8_t* mask, WaterRect rect, Masks masks, WaterColors colors, bool halfRes);
+// Binary animation masks crossfade only the sparkle contribution; preserve the original water depth and land exclusion.
+void WaterSmooth(uint32_t* dst, const uint32_t* src, const uint8_t* mask, const uint8_t* next, WaterRect rect,
+        Masks masks, WaterColors colors, bool halfRes, bool rgb555, int weight);
 
 enum class DepthKind { Actor, Keyline, Type12, Lit };
 

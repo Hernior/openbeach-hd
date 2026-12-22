@@ -56,6 +56,31 @@ skip recommended packages. The Windows game and anything that needs the player's
 CI; they run locally ([running-the-game.md](running-the-game.md)). The windowed Linux game is also built and smoke-tested by the
 release workflow.
 
+## HD Alpha workflow
+
+The fork's separate `.github/workflows/hd-alpha.yml` runs on pushes to `feat/hd-rendering` and `develop`, on
+`hd-v<engine version>-alpha.<number>` tags, and by manual dispatch once available on the default branch.
+It does not run release-please or deploy Pages.
+
+| Job | Check and output |
+|---|---|
+| `tools` | Content lint, sprite authoring tests and a synthetic HD comparison artifact |
+| `windows` | Windows x64 optimized build, upstream L0 references, unit tests, both explicit presentation filters, HD sprite and presentation tests, and the unpacked executable smoke test |
+| `prerelease` | Verify the ZIP checksum and source commit; publish only on the first successful feature-branch build, an explicit HD tag, or a manual publish request in this fork |
+
+The Windows job compiles with `windows_release.ps1 -BuildOnly` on a cache miss, then immediately saves the optimized
+executables and CTest metadata in Actions cache, before running any tests. The key uses tracked build input contents and
+runner/workspace identity, not the commit SHA. Edits to existing L0 runtime scripts, goldens or documentation reuse the
+build; C++, CMake, unit-test or version changes require a new compile. There is no partial-key fallback. On a hit the
+cached executables are checked and their timestamps refreshed for the fresh checkout's staleness guard.
+The workflow then calls `windows_release.ps1 -PortableOnly -NoBuild` on both paths, runs all the same reference and
+regression tests against the current checkout, and stages a fresh ZIP. It needs no installer tool. Its output
+is the `hd-windows-x64` artifact (30 days), containing the exact tested ZIP, `SHA256SUMS.txt` and `SOURCE-COMMIT.txt`.
+The first successful feature-branch build creates `hd-v<engine version>-alpha.1` as a prerelease, not the latest stable
+release. Existing release assets are never replaced. Later feature pushes remain workflow artifacts unless explicitly
+tagged or dispatched with publication enabled. Publication is blocked if a preceding job fails.
+The engine's upstream version file is not bumped by this workflow.
+
 ## Related topics
 - [Local checks](ci-local.md): reproducing the jobs on your machine.
 - [L0 tests and compile time](ci-l0.md): no-data coverage, compiler-cache diagnosis and fast builds.

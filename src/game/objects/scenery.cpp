@@ -133,7 +133,7 @@ public:
         GetMapView()->RestoreBackgroundRect(&pixels);
     }
     void RebuildPathTiles(Rect& rect) { GetPathTiles()->RebuildRect(rect); }
-    uint32_t NumBuildings() { return GetObjectManager()->m_buildings.size(); }
+    uint32_t NumBuildings() { return static_cast<uint32_t>(GetObjectManager()->m_buildings.size()); }
     object::Building* Building(uint32_t i) { return static_cast<object::Building*>(GetObjectManager()->m_buildings[i]); }
     bool HasDemolishJob(object::Building& b) { return building_api::HasDemolishJob(&b); }
     bool HasBuildJob(object::Building& b) { return building_api::HasBuildJob(&b); }

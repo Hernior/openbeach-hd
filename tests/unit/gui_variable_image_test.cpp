@@ -64,7 +64,7 @@ public:
     int SceneryIcon(int scenery) const override { return sceneryIcons[scenery]; }
     float SceneryRating(int scenery) const override { return sceneryRating[scenery]; }
     int BuildingCommodityCount(int building) const override { return commodities[building]; }
-    float BuildingAppeal(int building, int slot, bool female) const override { return appeal[building][slot][female ? 1 : 0]; }
+    float BuildingAppeal(int building, int slot, bool isFemale) const override { return appeal[building][slot][isFemale ? 1 : 0]; }
     int ProviderIcon(const void*) const override { return providerIcon; }
     const char* ProviderThumbSprite(const void*) const override { return providerThumbSprite; }
     uint32_t ObjectiveCount() const override { return goals; }

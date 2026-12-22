@@ -36,6 +36,43 @@ python tools/make_sprite.py --name my_stand --kind building --directions 4 --rep
 - Keep the animations, frame counts and directions of the sprite you replace. Only the texture size and the scale should change:
   sprite data can reach the simulation, so a different structure can move the world hashes.
 
+## Local image recipes
+
+[Asset recipes](recipes.md#hd-workflow) can enlarge an allowed PNG by 2x, 3x or 4x with alpha-aware interpolation
+and adjustable sharpening. For single-frame indexed sprite outputs, `sprite.scale` records the texture-to-logical
+ratio. For multi-frame assets, use the batch tool below.
+Recipe-generated sprites still require world scope; generated screen images and overlays can use presentation scope.
+
+## Batch authoring with `tools/upscale_sprites.py`
+
+For existing **authored or permissioned** `obl.sprite` v1 art, give the tool a directory and explicit sprite keys.
+It copies the selected sprites into a new directory without modifying the source. Install Pillow first
+(`python -m pip install pillow`).
+
+```powershell
+python tools/upscale_sprites.py --source my_art/sprites --out out/hd-art/sprites --factor 3 --authorized-art my_button my_stand
+```
+
+- `--factor` accepts 2, 3 or 4. Texture size, hotspots and the existing sprite scale are multiplied together; logical geometry,
+  animations, directions, frame maps, page layout and palette variants stay unchanged.
+- RGBA color frames use alpha-aware bilinear interpolation by default. `--filter nearest` or `--filter lanczos` changes the
+  color filter. Each frame is resized separately so the filter never samples another frame.
+- Indexed sheets and all non-color planes use nearest-neighbor sampling, even when another filter was selected.
+  This preserves palette indices, depth, lighting and mask values; they do not acquire new texture detail.
+- The tool refuses existing output directories, unsafe relative paths, shared output paths, invalid frame maps and any enlarged
+  sheet page exceeding 4096 pixels per side. For larger pages, first repack the source sprites into smaller pages.
+- Only sprite manifests and referenced PNGs are written; no mod manifest is generated. Check a finished mod using
+  [the engine checker](check-mods.md) before using it in a game. Do not commit local converted player data or distribute art
+  without the necessary rights.
+
+A self-contained demo generates two synthetic animated sprites, classic and HD directories and a side-by-side PNG.
+No game data is needed. It illustrates interpolation rather than reconstruction of missing details.
+
+```powershell
+python tools/hd_sprite_demo.py --out out/hd-demo --factor 4
+python -m unittest discover -s tools/tests -p test_upscale_sprites.py
+```
+
 ## Planes of a building sprite
 
 A `kind: "building"` sprite has these planes. Each keeps its own size and hotspot in texture pixels, and the renderer scales
@@ -65,3 +102,6 @@ use the underlying sprite. An invalid override produces a mod-load error.
 
 See `tests/mods/l0_presentation_hd/` for synthetic indexed and RGBA examples and
 [check-mods.md](check-mods.md) for the checker.
+
+Optional `--filter detail` uses bicubic enlargement followed by gentle sharpening of fully opaque RGBA interiors.
+Alpha and all indexed/mask planes remain unchanged relative to their existing resize path. Use only artwork you own or are licensed to modify.

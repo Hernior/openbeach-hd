@@ -59,7 +59,7 @@ struct Env {
     void PrintReal(Char16* out, const Char16* format, double value)
     {
         add("PrintReal(" + Narrow(format) + "," + std::to_string(value) + ")");
-        obl::text16::Copy(out, (Text16(format) + u"|" + obl::text16::Decimal(value)).c_str());
+        obl::text16::Copy(out, (Text16(format) + u"|" + obl::text16::Decimal(static_cast<int64_t>(value))).c_str());
     }
     bool BuildingKey(int32_t id, std::string& key)
     {

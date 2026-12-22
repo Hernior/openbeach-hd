@@ -185,7 +185,7 @@ template<class Env> void CountOut(Kind kind, uint8_t button, Env& env)
 
 // ---- Cleaner ( /, CleanerLogic, female names) ---------------------------------------------------------------------------
 
-template<class Env> object::Cleaner* InitializeCleaner(object::Cleaner& employee, const char* name, Env& env)
+template<class Env> object::Cleaner* InitializeCleaner(object::Cleaner& employee, const char* /*name*/, Env& env)
 {
     employee.m_litterFound = 0;
     employee.m_toiletFound = 0;
@@ -223,7 +223,7 @@ template<class Env> void ReleaseCleaner(object::Cleaner& employee, Env& env)
 
 // ---- Mechanic ( /, MechanicLogic, male names) -----------------------------------------------------------------------------
 
-template<class Env> object::Mechanic* InitializeMechanic(object::Mechanic& employee, const char* name, Env& env)
+template<class Env> object::Mechanic* InitializeMechanic(object::Mechanic& employee, const char* /*name*/, Env& env)
 {
     employee.m_FeedbackStatus = 0x3e;
     employee.m_RequiredFeedback = 1;
@@ -343,7 +343,7 @@ template<class Env> void ReleaseRep(object::Rep& employee, Env& env)
 
 // ---- SecurityGuard ( /, SecurityLogic, male names) ------------------------------------------------------------------------
 
-template<class Env> object::SecurityGuard* InitializeSecurity(object::SecurityGuard& employee, const char* name, Env& env)
+template<class Env> object::SecurityGuard* InitializeSecurity(object::SecurityGuard& employee, const char* /*name*/, Env& env)
 {
     employee.m_misdemeanourFound = 0;
     employee.m_shouldReprimand = 0;
@@ -386,7 +386,7 @@ template<class Env> void ReleaseSecurity(object::SecurityGuard& employee, Env& e
 //   void RemoveBuilder(int32_t id)                removes the builder from World::m_constructionManager
 
 // Unlike the other professions there is no "no builders" complaint to clear, and the work-day fields are set.
-template<class Env> object::Builder* InitializeBuilder(object::Builder& employee, const char* name, Env& env)
+template<class Env> object::Builder* InitializeBuilder(object::Builder& employee, const char* /*name*/, Env& env)
 {
     SetScript(employee, env.ScriptLookup(StaffScriptName(employee, "BuilderLogic")));
     employee.m_maxForce = 65.0f;
@@ -429,7 +429,7 @@ inline bool StandsStill(const char* sprite)
             ascii::EqualsNoCase(sprite, "CHEFFETTE");
 }
 
-template<class Env> object::ServiceStaff* InitializeService(object::ServiceStaff& employee, const char* name, Env& env)
+template<class Env> object::ServiceStaff* InitializeService(object::ServiceStaff& employee, const char* /*name*/, Env& env)
 {
     employee.m_logic = env.ScriptLookup(StaffScriptName(employee, "GuestLogic"));
     AttachSprite(employee, env, false);

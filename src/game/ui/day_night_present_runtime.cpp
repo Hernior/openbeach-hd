@@ -1,3 +1,4 @@
+#include "core/hd_timing.h"
 #include "game/ui/renderer_api.h"
 #include "game/ui/bar_layout.h"
 #include "game/ui/day_night_present_runtime.h"
@@ -10,6 +11,9 @@
 #include "game/ui/renderer_types.h"
 #include "game/world/world_state.h"
 #include "core/log.h"
+#include "core/config.h"
+#include "core/scene_filter.h"
+#include "core/zoom_levels.h"
 #include "core/call_counter.h"
 #include "game/ui/render_geometry.h"
 
@@ -59,6 +63,8 @@ Plan MakePlan(const Renderer* renderer)
     f.bottomTrim = bar_layout::MapTrim(renderer->m_bottomTrim);
     f.rgb555 = renderer->m_rgb555 == 1;
     f.doubled = renderer->m_zoomLevel == 0;
+    f.zoomFilter = config::Get().zoomFilter;
+    f.smoothLighting = config::Get().hdEffects && config::Get().sceneFilter && f.zoomFilter == zoom_filter::Mode::Adaptive;
     f.scene = renderer->m_workBuffer;
     f.light = renderer->m_lightBuffer;
     f.tones = &game::GetWeather()->m_toneTables[0][0];
@@ -91,7 +97,33 @@ void Present(Renderer* renderer)
     renderer->m_activeSurface = 0;
     if (auto* bits = obl::ui::renderer::GetBackBufferBits(renderer)) {
         const auto* surface = CurrentSurface(renderer);
-        day_night::Present(plan.variant, plan.frame, reinterpret_cast<uint8_t*>(bits), SurfacePitch(surface));
+        {
+            hd_timing::Timer toneTimer(hd_timing::current.tone, config::Get().showFps);
+            day_night::Present(plan.variant, plan.frame, reinterpret_cast<uint8_t*>(bits), SurfacePitch(surface));
+        }
+        if (zoom_levels::Intermediate(renderer->m_zoomLevel)) {
+            hd_timing::Timer zoomTimer(hd_timing::current.zoom, config::Get().showFps);
+            const int width = renderer->m_width, height = renderer->m_height - plan.frame.bottomTrim;
+            const int percent = zoom_levels::Percent(renderer->m_zoomLevel);
+            const int sw = zoom_levels::Span(width, renderer->m_zoomLevel), sh = zoom_levels::Span(height, renderer->m_zoomLevel);
+            const int pitch = static_cast<int>(SurfacePitch(surface) / sizeof(uint16_t));
+            static std::vector<uint16_t> native;
+            if (sw > 0 && sh > 0) {
+                native.resize(static_cast<size_t>(sw) * sh);
+                for (int y = 0; y < sh; ++y)
+                    std::copy_n(bits + y * pitch, sw, native.data() + y * sw);
+                const bool adaptive = plan.frame.zoomFilter == zoom_filter::Mode::Adaptive;
+                if (plan.frame.rgb555)
+                    zoom_filter::ScaleFractional<true>(native.data(), sw, bits, pitch, width, height, percent, adaptive);
+                else
+                    zoom_filter::ScaleFractional<false>(native.data(), sw, bits, pitch, width, height, percent, adaptive);
+            }
+        }
+        if (config::Get().sceneFilter && plan.frame.zoomFilter == zoom_filter::Mode::Adaptive) {
+            hd_timing::Timer sceneTimer(hd_timing::current.scene, config::Get().showFps);
+            scene_filter::Apply(bits, renderer->m_width, renderer->m_height - plan.frame.bottomTrim,
+                    static_cast<int>(SurfacePitch(surface) / sizeof(uint16_t)), plan.frame.rgb555);
+        }
         renderer->m_surfaceLocked = 0;
     }
     if (day_night::ClearsLightBuffer(plan.variant, plan.frame.doubled)) ClearLightBuffer(renderer);

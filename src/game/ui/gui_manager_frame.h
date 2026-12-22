@@ -1,10 +1,13 @@
 #pragma once
 
+#include "core/zoom_levels.h"
+
 #include "game/tables/building_behavior.h"
 #include "core/float_to_int.h"
 #include "game/ui/bar_layout.h"
 #include "game/ui/gui_manager_types.h"
 #include "game/ui/gui_containers_types.h"
+#include "game/ui/gui_lists_types.h"
 #include "game/ui/renderer_types.h"
 #include "game/ui/sprite.h"
 #include "game/world/world_state.h"
@@ -153,7 +156,7 @@ template<class Env> void DrawTileOutline(Env& env, View* manager, uint32_t tileX
     void* renderer = manager->m_renderer;
     env.SetMoving(renderer, false);
     const int zoom = static_cast<const ui::Renderer*>(manager->m_renderer)->m_zoomLevel;
-    if (zoom == 0 || zoom == 1 || zoom == 2) {
+    if (zoom == 0 || zoom == 1 || zoom == 2 || zoom_levels::Intermediate(zoom)) {
         const int32_t divisor = zoom == 2 ? 2 : 1;
         auto sx = [&](const int32_t* p) { return (p[0] - cameraX) / divisor; };
         auto sy = [&](const int32_t* p) { return (p[1] - cameraY) / divisor; };
@@ -213,15 +216,107 @@ template<class Env> void SwitchMode(Env& env, View* manager)
 
 // ---- Mouse ----
 
+inline bar_layout::PanelGeometry ProgressGeometry(const View& manager)
+{
+    const auto& renderer = *manager.m_renderer;
+    const bar_layout::PanelRect rect{manager.m_progressX0, manager.m_progressY0, manager.m_progressX1, manager.m_progressY1};
+    return bar_layout::ProgressPanel(rect, renderer.m_width, renderer.m_height);
+}
+
 // GuiManager::UpdateProgressBarMouse: hover box of the progress bar and the mouse for its one or two widgets.
 template<class Env> void UpdateProgressBarMouse(Env& env, View* manager, int x, int y, int state)
 {
     manager->m_progressHovered = 0;
     if (!manager->m_progressVisible) return;
-    if (x <= manager->m_progressX1 && manager->m_progressX0 <= x && y <= manager->m_progressY1 && manager->m_progressY0 <= y)
+    bar_layout::PanelRect bounds{manager->m_progressX0, manager->m_progressY0, manager->m_progressX1, manager->m_progressY1};
+    bool expanded = true;
+    if (manager->m_renderer && bar_layout::HudScale() != 100) {
+        const auto geometry = ProgressGeometry(*manager);
+        geometry.ToNative(x, y);
+        expanded = manager->m_progressBig || geometry.percent == 100;
+        bounds = bar_layout::ProgressVisibleRect(geometry, expanded);
+    }
+    if (x <= bounds.right && bounds.left <= x && y <= bounds.bottom && bounds.top <= y)
         manager->m_progressHovered = 1;
     env.WidgetMouse(manager->m_progressButton, x, y, state);
-    if (manager->m_progressDialog) env.WidgetMouse(manager->m_progressDialog, x, y, state);
+    if (manager->m_progressDialog) {
+        // A hidden goal row must not receive clicks through the collapsed strip.
+        if (expanded)
+            env.WidgetMouse(manager->m_progressDialog, x, y, state);
+        else
+            env.WidgetMouse(manager->m_progressDialog, bar_layout::kNowhere, bar_layout::kNowhere, kForcedButtonState);
+    }
+}
+
+// These are also used by the compositor, so the mouse sees exactly the enlarged artwork.
+inline bar_layout::PanelGeometry DialogGeometry(const ui::Renderer& renderer, const Dialog& dialog)
+{
+    return bar_layout::Panel({dialog.m_x0, dialog.m_y0, dialog.m_x1, dialog.m_y1}, renderer.m_width, renderer.m_height,
+            bar_layout::PreferredScale(renderer.m_height), true);
+}
+
+inline bar_layout::PanelGeometry RadarGeometry(const View& manager)
+{
+    const auto& renderer = *manager.m_renderer;
+    return bar_layout::Panel({manager.m_panelX0, manager.m_panelY0, manager.m_panelX1, manager.m_panelY1},
+            renderer.m_width, renderer.m_height, bar_layout::HudPreferredScale(renderer.m_height), false);
+}
+
+inline bool Contains(const bar_layout::PanelRect& rect, int x, int y)
+{
+    return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+}
+
+inline bar_layout::PanelRect WidgetRect(const Widget& widget)
+{
+    return {widget.m_x0, widget.m_y0, widget.m_x1, widget.m_y1};
+}
+
+// Use this frame's pointer position, not hover flags from the previous dispatch. The wheel runs before the mouse pass.
+inline bool WheelOverGui(const View& manager, int x, int y)
+{
+    if (!manager.m_renderer) return true;
+    const auto& renderer = *manager.m_renderer;
+    for (auto* node = manager.m_dialogs->m_next; node != manager.m_dialogs; node = node->m_next) {
+        const auto* entry = node->m_entry;
+        if (entry->m_state != kActiveDialog) continue;
+        const auto& dialog = *entry->m_dialog;
+        if (dialog.m_modal || dialog.m_dragging) return true;
+        int nativeX = x, nativeY = y;
+        const auto g = DialogGeometry(renderer, dialog);
+        g.ToNative(nativeX, nativeY);
+        if (Contains(g.native, nativeX, nativeY)) return true;
+        // A drop-down can extend beyond its parent dialog even when it has no scrollable rows.
+        for (auto* item = manager.m_widgets; item; item = item->m_next) {
+            const auto* widget = item->m_widget;
+            if (!widget || !widget->m_visible || widget->m_modHidden || widget->m_type != static_cast<int>(ui::GuiType::List)) continue;
+            if (!Contains(g.native, widget->m_x0, widget->m_y0)) continue;
+            const auto* list = static_cast<const ui::GuiListData*>(widget);
+            if (list->m_panel && Contains(WidgetRect(*list->m_panel), nativeX, nativeY)) return true;
+            if (list->m_scroll && Contains(WidgetRect(*list->m_scroll), nativeX, nativeY)) return true;
+        }
+    }
+
+    const auto hud = bar_layout::Hud(renderer.m_width, renderer.m_height);
+    const auto& bar = bar_layout::Current();
+    if (manager.m_mainItem && !bar.hidden && Contains({bar.dx, hud.Top() + bar.dy, renderer.m_width + bar.dx, renderer.m_height + bar.dy}, x, y))
+        return true;
+    if (manager.m_radarEnabled) {
+        int nativeX = x, nativeY = y;
+        const auto radar = RadarGeometry(manager);
+        radar.ToNative(nativeX, nativeY);
+        auto bounds = radar.native;
+        if (const auto* sprite = manager.m_radarSprite; sprite && sprite->m_sprite)
+            bounds.bottom = bounds.top + sprite->m_sprite->m_anims[sprite->m_animIndex]->m_height;
+        if (Contains(bounds, nativeX, nativeY)) return true;
+    }
+    if (manager.m_progressVisible) {
+        int nativeX = x, nativeY = y;
+        const auto progress = ProgressGeometry(manager);
+        progress.ToNative(nativeX, nativeY);
+        if (Contains(bar_layout::ProgressVisibleRect(progress, manager.m_progressBig != 0), nativeX, nativeY)) return true;
+    }
+    return false;
 }
 
 // The button, HUD, radar, progress bar and mode receivers of one mouse state (the part of UpdateMouse after the wheel). A hovered or modal
@@ -239,7 +334,11 @@ template<class Env> void DispatchMouse(Env& env, View* manager, int x, int y, in
         Dialog* dialog = entry->m_dialog;
         if (dialog->m_modal) modal = true;
         manager->m_variableProvider = entry->m_provider;
-        taken = env.DialogMouse(dialog, x, y, left);
+        int dialogX = x, dialogY = y;
+        // A title-bar drag uses physical mouse deltas; a moving transform must not feed back into its own position.
+        if (manager->m_renderer && !(dialog->m_dragging && left == 2))
+            DialogGeometry(*manager->m_renderer, *dialog).ToNative(dialogX, dialogY);
+        taken = env.DialogMouse(dialog, dialogX, dialogY, left);
         if (taken) hit = node;
         if (env.DialogHovered(dialog) || modal) left = right = kForcedButtonState;
     }
@@ -251,10 +350,16 @@ template<class Env> void DispatchMouse(Env& env, View* manager, int x, int y, in
     }
 
     int barX = x, barY = y;
-    bar_layout::ToBar(barX, barY);
+    if (bar_layout::HudScale() != 100 && manager->m_renderer)
+        bar_layout::ToBar(barX, barY, bar_layout::Hud(manager->m_renderer->m_width, manager->m_renderer->m_height));
+    else
+        bar_layout::ToBar(barX, barY);
     if (manager->m_mode != kCameraMode && manager->m_mainItem && !taken) taken = env.WidgetMouseLeft(manager->m_mainItem, barX, barY, left);
     if (manager->m_mode != kCameraMode && manager->m_mainItem) env.WidgetMouseRight(manager->m_mainItem, barX, barY, right);
-    env.RadarMouse(manager, x, y, left);
+    int radarX = x, radarY = y;
+    if (bar_layout::HudScale() != 100 && manager->m_renderer && manager->m_radarEnabled)
+        RadarGeometry(*manager).ToNative(radarX, radarY);
+    env.RadarMouse(manager, radarX, radarY, left);
     env.ProgressBarMouse(manager, x, y, left);
     if (manager->m_modeObject && !taken) env.ModeMouse(manager->m_modeObject.get(), x, y, left, right);
 }
@@ -276,9 +381,17 @@ template<class Env> void UpdateMouse(Env& env, View* manager)
         bool taken = false;
         if (first != manager->m_dialogs && first->m_entry->m_state == kActiveDialog) {
             manager->m_variableProvider = first->m_entry->m_provider;
-            taken = env.DialogWheel(first->m_entry->m_dialog, x, y, wheel);
+            int dialogX = x, dialogY = y;
+            if (manager->m_renderer)
+                DialogGeometry(*manager->m_renderer, *first->m_entry->m_dialog).ToNative(dialogX, dialogY);
+            taken = env.DialogWheel(first->m_entry->m_dialog, dialogX, dialogY, wheel);
         }
-        if (!taken && manager->m_modeObject) env.ModeWheel(manager->m_modeObject.get(), x, y, wheel);
+        if (!taken && manager->m_modeObject) {
+            // Only the normal map mode gains zoom. Building/scenery placement keep their wheel rotation.
+            if (manager->m_mode == kDefaultMode && left == 0 && right == 0 && !WheelOverGui(*manager, x, y))
+                taken = env.WheelZoom(x, y, wheel);
+            if (!taken) env.ModeWheel(manager->m_modeObject.get(), x, y, wheel);
+        }
     }
     if (left == 1 && env.TouchPointer()) DispatchMouse(env, manager, x, y, 0, 0);
     DispatchMouse(env, manager, x, y, left, right);
@@ -427,7 +540,7 @@ template<class Env> void SizeBar(Env& env, View* manager, ui::Renderer* renderer
     if (manager->m_mode == kNoGuiMode) return;
     const bool wide = static_cast<uint32_t>(renderer->m_width) >= kWideScreenWidth;
     manager->m_barHeight = wide ? 0x5e : 0x4b;
-    env.SetGuiBarHeight(renderer, wide ? 0x58 : 0x46);
+    env.SetGuiBarHeight(renderer, bar_layout::ScaledTrim(renderer->m_width, renderer->m_height, wide ? 0x58 : 0x46));
 }
 
 // GuiManager::SyncBarSurfaces, run by every LoadScript and by SwitchMode: sizes the bottom bar to the screen width; when the
@@ -436,7 +549,8 @@ template<class Env> void SyncBarSurfaces(Env& env, View* manager)
 {
     auto* renderer = static_cast<ui::Renderer*>(manager->m_renderer);
     SizeBar(env, manager, renderer);
-    if (!env.ResizeSurface(renderer, manager->m_barSurface, renderer->m_width, manager->m_barHeight)) return;
+    const auto hud = bar_layout::Hud(renderer->m_width, renderer->m_height);
+    if (!env.ResizeSurface(renderer, manager->m_barSurface, hud.nativeWidth, manager->m_barHeight)) return;
     env.ClearSurface(renderer, manager->m_barSurface);
     env.SetSurfaceScreenOrigin(renderer, manager->m_barSurface, 0, renderer->m_height - manager->m_barHeight);
     for (int surface : {manager->m_cursorSurface, manager->m_radarSurface, manager->m_progressSurface}) {
@@ -728,7 +842,8 @@ template<class Env> bool CreateBarSurfaces(Env& env, View* manager)
 {
     auto* renderer = static_cast<ui::Renderer*>(manager->m_renderer);
     SizeBar(env, manager, renderer);
-    manager->m_barSurface = NewClearedSurface(env, renderer, renderer->m_width, manager->m_barHeight);
+    const auto hud = bar_layout::Hud(renderer->m_width, renderer->m_height);
+    manager->m_barSurface = NewClearedSurface(env, renderer, hud.nativeWidth, manager->m_barHeight);
     env.SetSurfaceScreenOrigin(renderer, manager->m_barSurface, 0, renderer->m_height - manager->m_barHeight);
     manager->m_cursorSurface = NewClearedSurface(env, renderer, kCursorSurfaceSize, kCursorSurfaceSize);
     int width, height;

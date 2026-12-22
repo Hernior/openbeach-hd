@@ -60,15 +60,60 @@ enum class Panel { LoadGame, SaveGame, Options, Music, Build, Scenery };
 //   void SetCameraPos(int x, int y)         clamps and updates the float camera
 //   int CameraX() / CameraY()               the map view's camera position, read after the rain
 // The camera keeps the point at the centre of the view: the previous level takes its offset back, the new level adds its own (a quarter of the view
-// size at level 0, minus half at level 2, normal in between).
+// size at level 0, minus half at level 2, normal in between). Wheel requests use the projected map pixel under the pointer instead.
 template<class Env> void ApplyZoomRequest(ui::ViewState& view, Env& env)
 {
     const int current = env.ZoomLevel();
+    // Intermediate native-scale frames are presentation-only. Scripted runs retain instant zoom.
+    if constexpr (requires { env.AnimateWheelZoom(); }) {
+        if (env.AnimateWheelZoom() && view.m_zoomAnchorLevel == view.m_zoomRequest &&
+                zoom_levels::Percent(current) >= 100 && zoom_levels::Percent(view.m_zoomRequest) >= 100 &&
+                current != view.m_zoomRequest) {
+            if (view.m_zoomTransitionFrom < 0) {
+                view.m_zoomTransitionFrom = current;
+                view.m_zoomTransitionElapsed = 0.0f;
+            }
+            const float dt = env.FrameDelta();
+            view.m_zoomTransitionElapsed += dt > 0.0f ? std::min(dt, 0.20f) : 0.0f;
+            constexpr float duration = 0.16f;
+            const int next = zoom_levels::TransitionLevel(view.m_zoomTransitionFrom, view.m_zoomRequest,
+                    view.m_zoomTransitionElapsed / duration);
+            if (next != current) {
+                // Camera coordinates are even; using even inverse offsets avoids cumulative rounding drift.
+                const auto offset = [](int pixel, int level) { return ui::ZoomMapOffset(pixel, level) & ~1; };
+                const int x = env.CameraX() + offset(view.m_zoomAnchorX, current) - offset(view.m_zoomAnchorX, next);
+                const int y = env.CameraY() + offset(view.m_zoomAnchorY, current) - offset(view.m_zoomAnchorY, next);
+                env.SetZoomLevel(next);
+                if (next == view.m_zoomRequest) env.RandomizeRainDrops();
+                env.SetCameraPos(x, y);
+            }
+            if (next == view.m_zoomRequest) {
+                view.m_zoomAnchorLevel = -1;
+                view.m_zoomTransitionFrom = -1;
+            }
+            return;
+        }
+    }
+    view.m_zoomTransitionFrom = -1;
+    const bool anchored = view.m_zoomAnchorLevel >= 0 && view.m_zoomAnchorLevel == view.m_zoomRequest;
+    view.m_zoomAnchorLevel = -1; // one-shot: a later request must not inherit the wheel position
     if (view.m_zoomRequest == current) return;
     env.SetZoomLevel(view.m_zoomRequest);
     env.RandomizeRainDrops();
     const uint32_t width = env.RenderWidth(), height = env.RenderHeight();
     int x = env.CameraX(), y = env.CameraY();
+    if (anchored) {
+        x += ui::ZoomMapOffset(view.m_zoomAnchorX, current) - ui::ZoomMapOffset(view.m_zoomAnchorX, view.m_zoomRequest);
+        y += ui::ZoomMapOffset(view.m_zoomAnchorY, current) - ui::ZoomMapOffset(view.m_zoomAnchorY, view.m_zoomRequest);
+        env.SetCameraPos(x, y);
+        return;
+    }
+    if (zoom_levels::Intermediate(current) || zoom_levels::Intermediate(view.m_zoomRequest)) {
+        x += ui::ZoomMapOffset(static_cast<int>(width / 2), current) - ui::ZoomMapOffset(static_cast<int>(width / 2), view.m_zoomRequest);
+        y += ui::ZoomMapOffset(static_cast<int>(height / 2), current) - ui::ZoomMapOffset(static_cast<int>(height / 2), view.m_zoomRequest);
+        env.SetCameraPos(x, y);
+        return;
+    }
     if (current == 0) {
         x -= static_cast<int>(width >> 2);
         y -= static_cast<int>(height >> 2);
@@ -172,16 +217,16 @@ template<class Env> void UpdateHotkeys(const world::World& world, ui::ViewState&
     if (AnyKey(Engine::PanelBuild, [&](int key) { return env.KeyPressed(key); })) env.TogglePanel(Panel::Build);
     if (AnyKey(Engine::PanelScenery, [&](int key) { return env.KeyPressed(key); })) env.TogglePanel(Panel::Scenery);
     if (AnyKey(Engine::CameraZoomIn, [&](int key) { return env.KeyPressed(key); })) {
-        if (env.ZoomLevel() == 1)
-            view.m_zoomRequest = 0;
+        if (env.ZoomLevel() == 1 || zoom_levels::Intermediate(env.ZoomLevel()))
+            ui::RequestCenteredZoom(view, 0);
         else if (env.ZoomLevel() == 2)
-            view.m_zoomRequest = 1;
+            ui::RequestCenteredZoom(view, 1);
     }
     if (AnyKey(Engine::CameraZoomOut, [&](int key) { return env.KeyPressed(key); })) {
-        if (env.ZoomLevel() == 0)
-            view.m_zoomRequest = 1;
+        if (env.ZoomLevel() == 0 || zoom_levels::Intermediate(env.ZoomLevel()))
+            ui::RequestCenteredZoom(view, 1);
         else if (env.ZoomLevel() == 1)
-            view.m_zoomRequest = 2;
+            ui::RequestCenteredZoom(view, 2);
     }
     int level = world.m_gameSpeedLevel;
     if (AnyKey(Engine::GameSpeedUp, [&](int key) { return env.KeyPressed(key); })) {

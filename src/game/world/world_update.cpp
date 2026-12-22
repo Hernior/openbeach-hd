@@ -155,7 +155,7 @@ void UpdateBuildingTotalsEntry(World* world)
     object::Manager* objects = world->m_objectManager;
     g_totalsCalls.Count();
     PowerEnv env(objects->m_buildings.data());
-    WriteSums(*world, world_power::SumPower(env, objects->m_buildings.size()));
+    WriteSums(*world, world_power::SumPower(env, static_cast<uint32_t>(objects->m_buildings.size())));
     SwitchOffConsumers(world, objects->m_buildings.data(), static_cast<uint32_t>(objects->m_buildings.size()));
 }
 

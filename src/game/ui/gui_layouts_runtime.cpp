@@ -109,7 +109,8 @@ std::string ReadPatchedScript(const char* file, int screenWidth, int screenHeigh
     obl::gui_patch::ApplyResult result;
     std::string error;
     const auto& mods = obl::pack_path::ActiveMods();
-    const int barWidth = obl::bar_layout::Current().width;
+    const int barWidth = obl::bar_layout::Hud(screenWidth, screenHeight).percent == 100 ? obl::bar_layout::Current().width
+            : obl::bar_layout::LayoutWidth(screenWidth, screenHeight);
     if (!obl::gui_patch::ApplyPackPatches(g_pack, layout, base, mods, screenWidth, screenHeight, result, error, own, nullptr, barWidth)) {
         if (own.empty()) Require(error);
         // A pack whose menu the own layer does not fit (no MainMenu dialog, a dialog of the same name) still starts, without the

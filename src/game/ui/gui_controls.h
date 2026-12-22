@@ -58,6 +58,12 @@ inline void DrawRadio(ui::GuiRadioButtonData& w, gui_canvas::SpriteId sprite, gu
 // ScrollBar thumb top: trunc(max(0, (track - extra) / count * top) + (arrow height + y0)). count is a signed divisor here.
 inline int ScrollThumbY(const ui::GuiScrollBarData& w)
 {
+    if (w.m_count == 0) {
+        const double travel = static_cast<double>(w.m_trackHeight) - w.m_extra;
+        // Preserve the old non-finite conversion result without dividing by zero.
+        if (travel * static_cast<int32_t>(w.m_top) > 0) return 0;
+        return gui_widgets::Add(w.m_buttonHeight, w.m_y0);
+    }
     double offset = (static_cast<double>(w.m_trackHeight) - static_cast<double>(w.m_extra)) /
             static_cast<double>(static_cast<int32_t>(w.m_count)) * static_cast<double>(static_cast<int32_t>(w.m_top));
     if (!(offset >= 0.0)) offset = 0.0;
@@ -70,7 +76,7 @@ inline bool ScrollSetCount(ui::GuiScrollBarData& w, uint32_t count)
     w.m_count = count;
     w.m_extra = 0;
     // count is converted as an unsigned 64-bit integer here, the row count as a signed 32-bit one.
-    w.m_thumbHeight = FloatToIntWrap(
+    w.m_thumbHeight = count == 0 ? 0 : FloatToIntWrap(
             static_cast<double>(w.m_trackHeight) / static_cast<double>(count) * static_cast<double>(static_cast<int32_t>(w.m_visibleRows)));
     if (w.m_thumbHeight < 6) {
         w.m_extra = gui_widgets::Sub(6, w.m_thumbHeight);
@@ -85,6 +91,7 @@ inline bool ScrollSetCount(ui::GuiScrollBarData& w, uint32_t count)
 inline uint32_t ScrollDragTop(const ui::GuiScrollBarData& w, int thumbY0, int upY1)
 {
     const double travel = static_cast<double>(w.m_trackHeight) - static_cast<double>(w.m_thumbHeight);
+    if (travel == 0.0) return 0;
     return static_cast<uint32_t>(FloatToIntWrap(static_cast<double>(gui_widgets::Sub(thumbY0, upY1)) / travel *
             static_cast<double>(static_cast<int32_t>(w.m_count - w.m_visibleRows))));
 }
@@ -105,6 +112,7 @@ inline int SliderKnobX(const ui::GuiSliderData& w, float value)
 // Returns the value to store (0 or 1 clamped). The unrounded quotient is compared with 0, the rounded float with 1.
 inline float SliderValue(int knobX0, int sliderX0, int range)
 {
+    if (range == 0) return gui_widgets::Sub(knobX0, sliderX0) > 0 ? 1.0f : 0.0f;
     const double quotient = static_cast<double>(gui_widgets::Sub(knobX0, sliderX0)) / static_cast<double>(range);
     if (!(quotient >= 0.0)) return 0.0f;
     float value = static_cast<float>(quotient);

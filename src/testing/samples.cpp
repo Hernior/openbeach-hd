@@ -42,9 +42,9 @@ void Queries(Sound* sound)
 {
     auto check = [](bool ok, const char* label) { OBL_LOG("autotest: %s samples-contract %s", ok ? "PASS" : "FAILED", label); };
     auto stop = [](Sound* s, auto... args) { return s->StopAllSamples(args...); };
-    auto effects = [](Sound* s, auto... args) { return s->SetEffectsVolume(args...); };
-    auto scaled = [](Sound* s, auto... args) { return s->PlayScaled(args...); };
-    auto plain = [](Sound* s, auto... args) { return s->Play(args...); };
+    auto effects = [](Sound* s, auto value) { return s->SetEffectsVolume(static_cast<float>(value)); };
+    auto scaled = [](Sound* s, const char* name, auto volume, auto flags, auto seconds) { return s->PlayScaled(name, static_cast<float>(volume), static_cast<uint8_t>(flags), static_cast<float>(seconds)); };
+    auto plain = [](Sound* s, const char* name, auto flags, auto seconds) { return s->Play(name, static_cast<uint8_t>(flags), static_cast<float>(seconds)); };
     auto find = [](Sound* s, auto... args) { return s->FindChannel(args...); };
     auto has = [](Sound* s, auto... args) { return s->HasSample(args...); };
     auto count = [](Sound* s, auto... args) { return s->CountOwnerSamples(args...); };
@@ -72,11 +72,11 @@ void Contract(Sound* sound)
 {
     auto check = [](bool ok, const char* label) { OBL_LOG("autotest: %s samples-contract %s", ok ? "PASS" : "FAILED", label); };
     auto stop = [](Sound* s, auto... args) { return s->StopAllSamples(args...); };
-    auto effects = [](Sound* s, auto... args) { return s->SetEffectsVolume(args...); };
-    auto play = [](Sound* s, auto... args) { return s->Play(args...); };
-    auto tick = [](Sound* s, auto... args) { return s->UpdateFades(args...); };
-    auto out = [](Sound* s, auto... args) { return s->FadeChannelOut(args...); };
-    auto fade = [](Sound* s, auto... args) { return s->FadeChannelTo(args...); };
+    auto effects = [](Sound* s, auto value) { return s->SetEffectsVolume(static_cast<float>(value)); };
+    auto play = [](Sound* s, const char* name, auto flags, auto seconds) { return s->Play(name, static_cast<uint8_t>(flags), static_cast<float>(seconds)); };
+    auto tick = [](Sound* s, auto dt) { return s->UpdateFades(static_cast<float>(dt)); };
+    auto out = [](Sound* s, int i, auto seconds) { return s->FadeChannelOut(i, static_cast<float>(seconds)); };
+    auto fade = [](Sound* s, int i, auto value, auto seconds) { return s->FadeChannelTo(i, static_cast<float>(value), static_cast<float>(seconds)); };
     sound->Mute();
     stop(sound);
     sound->enabled = 0;

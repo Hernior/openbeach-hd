@@ -213,23 +213,23 @@ script::ScriptValue* WetTShirt::GetValue(script::ScriptValue* out, int key, intp
 }
 void Aerobic::SetValue(int key, intptr_t data, int type, int bits)
 {
-    object::RunSetValueNoOp(this, key, data, type, bits);
+    object::RunSetValueNoOp(this, key, static_cast<int>(data), type, bits);
 }
 void Catwalk::SetValue(int key, intptr_t data, int type, int bits)
 {
-    object::RunSetValueNoOp(this, key, data, type, bits);
+    object::RunSetValueNoOp(this, key, static_cast<int>(data), type, bits);
 }
 void Singer::SetValue(int key, intptr_t data, int type, int bits)
 {
-    object::RunSetValueNoOp(this, key, data, type, bits);
+    object::RunSetValueNoOp(this, key, static_cast<int>(data), type, bits);
 }
 void WeightLifter::SetValue(int key, intptr_t data, int type, int bits)
 {
-    object::RunSetValueNoOp(this, key, data, type, bits);
+    object::RunSetValueNoOp(this, key, static_cast<int>(data), type, bits);
 }
 void WetTShirt::SetValue(int key, intptr_t data, int type, int bits)
 {
-    object::RunSetValueNoOp(this, key, data, type, bits);
+    object::RunSetValueNoOp(this, key, static_cast<int>(data), type, bits);
 }
 void Cabaret::SetValue(int key, intptr_t data, int type, int bits)
 {

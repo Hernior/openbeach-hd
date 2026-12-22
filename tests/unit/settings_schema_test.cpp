@@ -101,4 +101,7 @@ OBL_TEST_CASE("settings_schema.the_engine_settings_agree_with_their_description"
     OBL_CHECK_EQ(changed.scale, 1.75);
     s::Set(changed, s::MaxFps, "0");
     OBL_CHECK_EQ(changed.maxFps, 0);
+    s::Set(changed, s::PresentFilter, "linear");
+    OBL_CHECK(changed.presentFilter == config::PresentFilter::Linear);
+    OBL_CHECK_EQ(s::Get(changed, s::PresentFilter), std::string("linear"));
 }

@@ -161,7 +161,7 @@ private:
     }
 
     // An optional key-valued field (sprite, animation): left out when empty.
-    bool OptionalKey(ordered_json& d, const char* field, const std::string& text, const std::string& owner, const std::string& prefix = "")
+    bool OptionalKey(ordered_json& d, const char* field, const std::string& text, const std::string& owner, const std::string& /*prefix*/ = "")
     {
         if (text.empty()) return true;
         std::string key;

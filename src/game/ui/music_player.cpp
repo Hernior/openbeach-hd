@@ -346,7 +346,6 @@ void EnableButtons(MusicPlayer* player)
 // it) and redraws when the track advanced.
 void UpdatePlayer(MusicPlayer* player)
 {
-    void* gui = game::GetGuiManager();
     Playlist* list = player->playlist;
     if (player->rescan != 0) {
         list->StopStream();

@@ -58,7 +58,9 @@ struct Env {
     std::vector<std::string> log;
     bool hovered[4]{}, takes[4]{}, mainHovered{}, mainTakes{}, touch{};
     int x = 50, y = 60, wheel = 0, left = 1, right = 0;
-    int mainX{}, mainY{};
+    int mainX{}, mainY{}, dialogX{}, dialogY{}, wheelX{}, wheelY{}, radarX{}, radarY{};
+    int zoomCalls = 0;
+    bool dialogTakesWheel = false;
     int Index(Dialog* d)
     {
         for (int i = 0; i < 4; ++i)
@@ -70,13 +72,17 @@ struct Env {
         log.push_back("H" + std::to_string(Index(d)));
         return hovered[Index(d)];
     }
-    bool DialogWheel(Dialog* d, int, int, int w)
+    bool DialogWheel(Dialog* d, int atX, int atY, int w)
     {
+        wheelX = atX;
+        wheelY = atY;
         log.push_back("W" + std::to_string(Index(d)) + ":" + std::to_string(w));
-        return false;
+        return dialogTakesWheel;
     }
-    bool DialogMouse(Dialog* d, int, int, int s)
+    bool DialogMouse(Dialog* d, int atX, int atY, int s)
     {
+        dialogX = atX;
+        dialogY = atY;
         log.push_back("M" + std::to_string(Index(d)) + ":" + std::to_string(s));
         return takes[Index(d)];
     }
@@ -103,8 +109,14 @@ struct Env {
     bool TouchPointer() { return touch; }
     int RightButton() { return right; }
     void BlurTextField() {}
-    void RadarMouse(View*, int, int, int s) { log.push_back("radar:" + std::to_string(s)); }
+    void RadarMouse(View*, int atX, int atY, int s)
+    {
+        radarX = atX;
+        radarY = atY;
+        log.push_back("radar:" + std::to_string(s));
+    }
     void ProgressBarMouse(View*, int, int, int s) { log.push_back("progress:" + std::to_string(s)); }
+    bool WheelZoom(int, int, int) { ++zoomCalls; return true; }
     void ModeWheel(void*, int, int, int) { log.push_back("modeW"); }
     void ModeMouse(void*, int, int, int l, int r) { log.push_back("modeM:" + std::to_string(l) + "," + std::to_string(r)); }
     void MoveDialogToFront(View* frame, Node* node)
@@ -774,4 +786,182 @@ OBL_TEST_CASE("AddCreditsLine stops after the last loaded credit row")
     OBL_CHECK(credits.m_nextEntry == 2u);
     OBL_CHECK((env.fonts == std::vector<int>{1, 2}));
     OBL_CHECK(sentinel.m_previous->m_line->m_kind == 1);
+}
+
+OBL_TEST_CASE("UpdateMouse maps scaled panels and keeps physical drag deltas")
+{
+    struct RestoreScale {
+        int saved = obl::bar_layout::HudScale();
+        ~RestoreScale() { obl::bar_layout::HudScale() = saved; }
+    } restore;
+    obl::bar_layout::HudScale() = 150;
+    Fixture f;
+    f.render->m_width = 1920;
+    f.render->m_height = 1080;
+    f.Add(0, 1, false);
+    f.D(0)->m_x0 = 800;
+    f.D(0)->m_y0 = 400;
+    f.D(0)->m_x1 = 1200;
+    f.D(0)->m_y1 = 600;
+    f.view->m_radarEnabled = 1;
+    f.view->m_panelX0 = 10;
+    f.view->m_panelY0 = 10;
+    f.view->m_panelX1 = 110;
+    f.view->m_panelY1 = 110;
+    Env env{f};
+    env.x = 850;
+    env.y = 380;
+    env.wheel = 1;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.dialogX == 900 && env.dialogY == 420);
+    OBL_CHECK(env.wheelX == 900 && env.wheelY == 420);
+    f.D(0)->m_dragging = 1;
+    env.left = 2;
+    env.wheel = 0;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.dialogX == env.x && env.dialogY == env.y);
+    f.D(0)->m_dragging = 0;
+    env.x = 85;
+    env.y = 70;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.radarX == 60 && env.radarY == 50);
+}
+
+OBL_TEST_CASE("UpdateMouse zooms only over the map in the normal mode")
+{
+    struct RestoreScale {
+        int saved = obl::bar_layout::HudScale();
+        ~RestoreScale() { obl::bar_layout::HudScale() = saved; }
+    } restore;
+    obl::bar_layout::HudScale() = 150;
+    Fixture f;
+    f.render->m_width = 1920;
+    f.render->m_height = 1080;
+    f.view->m_mode = kDefaultMode;
+    f.view->m_modeObject = std::make_unique<FakeMode>();
+    Env env{f};
+    env.left = env.right = 0;
+    env.wheel = 120;
+    env.x = 600;
+    env.y = 500;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.zoomCalls == 1);
+
+    f.Add(0, 1, false);
+    f.D(0)->m_x0 = 800;
+    f.D(0)->m_y0 = 400;
+    f.D(0)->m_x1 = 1200;
+    f.D(0)->m_y1 = 600;
+    env.x = 710; // enlarged dialog, outside its native rectangle
+    env.y = 360;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.zoomCalls == 1);
+
+    env.x = 600;
+    env.y = 500;
+    f.D(0)->m_modal = 1;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.zoomCalls == 1);
+    f.D(0)->m_modal = 0;
+    env.dialogTakesWheel = true;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.zoomCalls == 1);
+    env.dialogTakesWheel = false;
+
+    f.view->m_radarEnabled = 1;
+    f.view->m_panelX0 = 10;
+    f.view->m_panelY0 = 10;
+    f.view->m_panelX1 = 110;
+    f.view->m_panelY1 = 110;
+    env.x = 130; // enlarged radar
+    env.y = 70;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.zoomCalls == 1);
+
+    f.view->m_mainItem = reinterpret_cast<Widget*>(&env);
+    env.x = 600;
+    env.y = 960; // enlarged HUD
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.zoomCalls == 1);
+
+    env.y = 500;
+    env.right = 2; // camera drag
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.zoomCalls == 1);
+    env.right = 0;
+    f.view->m_mode = 1; // not the normal map mode; leave the mode's wheel handler intact
+    env.log.clear();
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.zoomCalls == 1);
+    OBL_CHECK(std::find(env.log.begin(), env.log.end(), "modeW") != env.log.end());
+}
+
+OBL_TEST_CASE("Progress panel uses its scaled rectangle and ignores hidden goal rows")
+{
+    struct RestoreScale {
+        int saved = obl::bar_layout::HudScale();
+        ~RestoreScale() { obl::bar_layout::HudScale() = saved; }
+    } restore;
+    obl::bar_layout::HudScale() = 150;
+    Fixture f;
+    f.render->m_width = 1920;
+    f.render->m_height = 1080;
+    f.view->m_progressVisible = 1;
+    f.view->m_progressBig = 1;
+    f.view->m_progressX0 = 9;
+    f.view->m_progressY0 = 824;
+    f.view->m_progressX1 = 121;
+    f.view->m_progressY1 = 908;
+    struct ProgressEnv {
+        std::vector<std::array<int, 3>> calls;
+        void WidgetMouse(Widget*, int x, int y, int state) { calls.push_back({x, y, state}); }
+    } env;
+    f.view->m_progressDialog = reinterpret_cast<Widget*>(&env);
+    const auto g = ProgressGeometry(*f.view);
+    const int x = g.ScreenX(120), y = g.ScreenY(835);
+    OBL_CHECK(WheelOverGui(*f.view, x, y));
+    UpdateProgressBarMouse(env, f.view, x, y, 1);
+    OBL_CHECK(f.view->m_progressHovered == 1 && env.calls.size() == 2);
+    OBL_CHECK((env.calls.back() == std::array<int, 3>{120, 835, 1}));
+
+    f.view->m_progressBig = 0;
+    OBL_CHECK(!WheelOverGui(*f.view, x, y));
+    UpdateProgressBarMouse(env, f.view, x, y, 1);
+    OBL_CHECK(f.view->m_progressHovered == 0 && env.calls.size() == 4);
+    OBL_CHECK((env.calls.back() == std::array<int, 3>{obl::bar_layout::kNowhere, obl::bar_layout::kNowhere, kForcedButtonState}));
+    const int stripY = g.ScreenY(900);
+    OBL_CHECK(WheelOverGui(*f.view, x, stripY));
+    UpdateProgressBarMouse(env, f.view, x, stripY, 1);
+    OBL_CHECK(f.view->m_progressHovered == 1 && env.calls.size() == 6);
+    OBL_CHECK((env.calls[4] == std::array<int, 3>{120, 900, 1}));
+}
+
+OBL_TEST_CASE("UpdateMouse maps independently enlarged dialogs with native-size HUD")
+{
+    struct RestoreScale {
+        int hud = obl::bar_layout::HudScale(), menu = obl::bar_layout::MenuScale();
+        ~RestoreScale()
+        {
+            obl::bar_layout::HudScale() = hud;
+            obl::bar_layout::MenuScale() = menu;
+        }
+    } restore;
+    obl::bar_layout::HudScale() = 100;
+    obl::bar_layout::MenuScale() = 200;
+    Fixture f;
+    f.render->m_width = 1920;
+    f.render->m_height = 1080;
+    f.Add(0, 1, false);
+    f.D(0)->m_x0 = 800;
+    f.D(0)->m_y0 = 400;
+    f.D(0)->m_x1 = 1200;
+    f.D(0)->m_y1 = 600;
+    const auto g = DialogGeometry(*f.render, *f.D(0));
+    Env env{f};
+    env.x = g.ScreenX(900);
+    env.y = g.ScreenY(420);
+    env.wheel = 1;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.dialogX == 900 && env.dialogY == 420);
+    OBL_CHECK(env.wheelX == 900 && env.wheelY == 420);
 }

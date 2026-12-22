@@ -9,6 +9,18 @@ with defaults and comments when it is missing; the [settings window](settings-wi
 | `[Display] Windowed` | 1 | `OBL_WINDOWED` | 1 = window, 0 = borderless fullscreen on the monitor; Alt+Enter switches and stores it (not in scripted runs) |
 | `[Display] ConfineMouse` | 1 | `OBL_CONFINEMOUSE` | 1 = in gameplay the pointer stays in the game window while it is active, so the screen edge scrolls the map (the menus, the in-game options, a pause with P and Alt+Tab let it go; never in hidden runs) |
 | `[Display] Scale` | 1 | `OBL_SCALE` | window size multiplier 1-4 (decimals allowed), capped at the monitor size; at a fractional scale the buffer is enlarged with nearest sampling to the next whole multiple and scaled to the window with linear filtering (`SharpMultiple`, `sdl_present.cpp`), so pixel-font strokes stay even; whole scales are drawn directly, pixel for pixel. SDL's software renderer keeps the direct nearest path (its linear pass costs several times the frame); `OBL_SHARP_SCALE=1` forces the sharp path there, `0` turns it off |
+| `[Display] PresentFilter` | auto | `OBL_PRESENT_FILTER` | Display-only filter: `auto` preserves platform defaults, `nearest` keeps hard pixel edges, `linear` smooths the frame at integer and fractional scales (may soften text; on software renderers it may cost more time). Explicit filters bypass the sharp intermediate. |
+| `[Display] HudScale` | auto | `OBL_HUD_SCALE` | [HUD, goal panel and minimap scaling](hd-hud-scale.md), or 100, 125, 150, 175, 200, 250 percent |
+| `[Display] MenuScale` | inherit | `OBL_MENU_SCALE` | dialogs and tooltips: inherit HUD preference, auto, or a separate scaling percentage |
+| `[Display] HdFonts` | 1 | `OBL_HD_FONTS` | render eligible UI text with the installed outline font on Windows |
+| `[Display] SceneFilter` | 1 | `OBL_SCENE_FILTER` | apply the optional scene detail filter with Adaptive zoom quality |
+| `[Display] SmoothWheelZoom` | 1 | `OBL_SMOOTH_WHEEL_ZOOM` | ease wheel zoom from 100% to 200%; scripted runs are instant by default |
+| `[Display] ShowFps` | 0 | `OBL_SHOW_FPS` | in-game FPS, frame interval and CPU render time; also selectable in the launcher |
+| `[Display] RendererBackend` | auto | `OBL_RENDERER_BACKEND` | select an SDL presentation driver, with hardware/automatic/software fallback |
+| `[Display] HdEffects` | 1 | `OBL_HD_EFFECTS` | crossfade water sparkle and smooth subtle light transitions with adaptive SceneFilter quality |
+| `[Display] ZoomFilter` | adaptive | `OBL_ZOOM_FILTER` | enlarged world and fractional UI filter: adaptive edge-aware scaling, nearest full pixels, or legacy rendering ([details](hd-hud-scale.md#map-zoom-quality)) |
+| `[Display] WheelZoom` | 1 | `OBL_WHEEL_ZOOM` | map wheel sensitivity outside GUI panels: 0 off, 1 normal, 2 precise (two notches per step), 3 fast (half notch per step) |
+| `[Display] ExtendedZoom` | 1 | `OBL_EXTENDED_ZOOM` | intermediate wheel zoom at 125, 150 and 175%; scripted runs default to 0 |
 | `[Display] MaxFps` | 60 (browser: -1) | `OBL_MAXFPS` | frame cap, `-1` = match the window's display refresh rate, `0` = no software cap (scripted runs: 0) |
 | - | - | `OBL_SPRITE_PREFETCH` | `0` turns off the background decode of sprite animations (`sprites.md`); on by default. The tests use it to compare a run with and without |
 | `[Display] VSync` | 0 | `OBL_VSYNC` | `1` = synchronize presentation with the display refresh (scripted runs: 0) |
@@ -20,6 +32,7 @@ with defaults and comments when it is missing; the [settings window](settings-wi
 | `[Mod.<id>] <setting>` | the mod's default | | a setting a mod declares in its `mod.json` ([../modding/reference/mods.md#settings](../modding/reference/mods.md#settings)); the mods screen writes it, scripts read it |
 | `[Mods] Active` | empty | `OBL_MODS` | comma separated mod ids in load order, the last one wins ([../modding/players/switching-mods.md](../modding/players/switching-mods.md)); `OBL_MODS` replaces the setting, also when empty |
 | `[Mods] Dev` | 0 | | reload active mod files in the interactive game ([developer mode](../modding/guides/developer-mode.md)) |
+| `[Launcher] AutoResolution` | 0 | | launcher selects the monitor's resolution on Play; a fresh game without a saved resolution offers Auto by default |
 | `[Launcher] ShowSettings` | 1 | | the settings window before the game starts ([settings-window.md](settings-window.md)); `--settings` shows it anyway, `--no-settings` never |
 
 For refresh-paced presentation on desktop, enable VSync and choose **Match display**. The cap follows the window

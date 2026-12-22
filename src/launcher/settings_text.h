@@ -16,8 +16,26 @@ struct Texts {
     const char* display;
     const char* switchHint; // Alt+Enter
     const char* switchHintMac; // Option+Return
+    const char* resolution;
+    const char* resolutionHint;
     const char* size;
     const char* sizeHint;
+    const char* filter;
+    const char* filterHint;
+    const char* filterAuto;
+    const char* filterNearest;
+    const char* filterLinear;
+    const char* interfaceScale;
+    const char* interfaceScaleHint;
+    const char* wheelZoom;
+    const char* wheelZoomHint;
+    const char* wheelNormal;
+    const char* wheelPrecise;
+    const char* wheelFast;
+    const char* zoomQuality;
+    const char* zoomQualityHint;
+    const char* zoomAdaptive;
+    const char* zoomLegacy;
     const char* mouse;
     const char* mouseHint;
     const char* frameCap;
@@ -36,6 +54,19 @@ struct Texts {
     const char* keys; // the key help left of the buttons
     const char* quit;
     const char* play;
+    const char* preset;
+    const char* presetHint;
+    const char* presetPerformance;
+    const char* presetBalanced;
+    const char* presetQuality;
+    const char* presetCustom;
+    const char* menuScale;
+    const char* menuScaleHint;
+    const char* followHud;
+    const char* hdFonts;
+    const char* hdFontsHint;
+    const char* sceneFilter;
+    const char* sceneFilterHint;
 };
 
 // The texts for a game language index (start_settings::LanguageName order); English for any other index.

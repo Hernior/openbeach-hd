@@ -2,6 +2,7 @@
 
 #include "core/config.h"
 #include "core/settings_schema.h"
+#include "game/ui/display_geometry.h"
 
 #include <filesystem>
 #include <string>
@@ -24,7 +25,9 @@ bool CreateDefaultFile(const std::filesystem::path& path);
 
 // The engine's own settings of openbeach.ini, described the way a mod's are (core/settings_schema.h), so the settings window and
 // the mods screen draw rows from one kind of description. The language is not here: it lives in BeachLife.ini and depends on the pack.
-enum Setting { Windowed, Scale, ConfineMouse, MaxFps, VSync, PlayMovie, ShowAtStart, kSettingCount };
+enum Setting {
+    Windowed, Scale, PresentFilter, HudScale, WheelZoom, ZoomFilter, ConfineMouse, MaxFps, VSync, PlayMovie, ShowAtStart, MenuScale, HdFonts, SceneFilter, ShowFps, kSettingCount
+};
 
 // The field of a setting: its id is the ini key, its options the values the window offers, its default what the game uses without
 // a file. No setting of openbeach.ini changes the simulation (docs/build/settings.md).
@@ -37,15 +40,28 @@ struct Values {
     std::vector<unsigned> languages;
     unsigned language = 0; // what the game will show: the requested language, or its fallback when the pack lacks it
     bool windowed = true;
+    std::string resolution = "auto"; // automatic, or a WxH game buffer size from BeachLife.ini
     double scale = 1.0;
+    config::PresentFilter presentFilter = config::PresentFilter::Automatic;
+    int hudScale = 0; // automatic, otherwise percent
+    int menuScale = -1; // inherit HUD preference
+    bool hdFonts = true;
+    bool sceneFilter = true;
+    config::WheelZoomMode wheelZoom = config::WheelZoomMode::Normal;
+    zoom_filter::Mode zoomFilter = zoom_filter::Mode::Adaptive;
     bool confineMouse = true;
     int maxFps = config::kDefaultMaxFps;
+    bool showFps = false;
     bool vsync = false;
     bool playMovie = true;
     bool showAtStart = true; // [Launcher] ShowSettings
 
     bool operator==(const Values&) const = default;
 };
+
+enum class QualityPreset { Performance, Balanced, Quality, Custom };
+QualityPreset ActivePreset(const Values& values);
+void ApplyPreset(Values& values, QualityPreset preset);
 
 // A setting of `values` as the canonical text of its field, and back (a text the field does not accept leaves it alone).
 std::string Get(const Values& values, Setting setting);
@@ -59,6 +75,11 @@ Values Load(const std::filesystem::path& gameDir, const std::filesystem::path& p
 // is created from DefaultFile() first; BeachLife.ini gets its Version key when it has none, or the game would not read the
 // language. False when a file could not be written.
 bool Save(const std::filesystem::path& gameDir, const Values& before, const Values& after);
+
+// The launcher shows auto plus the supported sizes for the detected monitor.
+std::vector<std::string> ResolutionChoices(ui::DisplaySize monitor);
+// On Play, resolve auto anew and store the actual game buffer size, without changing unrelated settings.
+bool SaveResolution(const std::filesystem::path& gameDir, std::string_view choice, ui::DisplaySize monitor);
 
 // The English name of a settings language index ("English", "French", ...).
 const char* LanguageName(unsigned index);

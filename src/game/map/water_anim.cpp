@@ -25,6 +25,28 @@ int FrameAt(float seconds)
     return FloatToIntWrap(static_cast<double>(seconds) * kFramesPerSecond) % kFrames;
 }
 
+int BlendWeight(float seconds)
+{
+    const double time = static_cast<double>(seconds) * kFramesPerSecond;
+    if (!(time >= 0.0 && time < 2147483647.0)) return 0;
+    return static_cast<int>((time - static_cast<int>(time)) * 100.0);
+}
+
+void DecodeMask(const ui::WaterAnim& anim, int frame, uint8_t* out)
+{
+    if (!anim.m_loaded || !anim.m_data || !out || frame < 0 || frame >= kFrames) return;
+    const int8_t* runs = reinterpret_cast<const int8_t*>(anim.m_data + anim.m_frameOffset[frame]);
+    uint8_t* const end = out + sizeof(anim.m_mask);
+    for (int remaining = anim.m_frameRuns[frame]; remaining > 0; --remaining) {
+        const int run = *runs++;
+        const int length = run > 0 ? run : -run;
+        const size_t room = static_cast<size_t>(end - out);
+        const size_t count = static_cast<size_t>(length) < room ? static_cast<size_t>(length) : room;
+        std::memset(out, run > 0 ? 1 : 0, count);
+        out += count;
+    }
+}
+
 void Construct(ui::WaterAnim& anim)
 {
     anim.m_data = nullptr;
@@ -51,19 +73,7 @@ bool Update(ui::WaterAnim& anim, float seconds)
     if (!anim.m_loaded || frame < 0) return false;
     bool rewritten = false;
     if (frame != anim.m_lastFrame) {
-        const int8_t* runs = reinterpret_cast<const int8_t*>(anim.m_data + anim.m_frameOffset[frame]);
-        uint8_t* out = anim.m_mask;
-        uint8_t* const end = anim.m_mask + sizeof(anim.m_mask);
-        for (int remaining = anim.m_frameRuns[frame]; remaining > 0; --remaining) {
-            const int run = *runs++;
-            // A positive run sets that many bytes to 1, anything else clears -run bytes (0 clears none). A malformed frame stops
-            // at the end of the mask.
-            const int length = run > 0 ? run : -run;
-            const size_t room = static_cast<size_t>(end - out);
-            const size_t count = static_cast<size_t>(length) < room ? static_cast<size_t>(length) : room;
-            std::memset(out, run > 0 ? 1 : 0, count);
-            out += count;
-        }
+        DecodeMask(anim, frame, anim.m_mask);
         rewritten = true;
     }
     anim.m_lastFrame = frame;

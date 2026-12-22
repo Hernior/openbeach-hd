@@ -127,7 +127,7 @@ inline float ExpensesAfterPlacing(float expenses, int32_t cost)
 
 inline int ScaledCursor(int pixels, float zoomScale)
 {
-    return FloatToIntWrap(static_cast<double>(pixels) / static_cast<double>(zoomScale));
+    return zoomScale == 0.0f ? 0 : FloatToIntWrap(static_cast<double>(pixels) / static_cast<double>(zoomScale));
 }
 
 inline bool GrassTileUsable(uint32_t flags)

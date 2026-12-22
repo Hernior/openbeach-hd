@@ -1,3 +1,4 @@
+#include "core/zoom_levels.h"
 #include "game/ui/renderer_api.h"
 #include "game/ui/sprite_anim.h"
 #include "game/ui/blit.h"
@@ -249,7 +250,7 @@ void AltImpl(Instance* instance, const float* world, int tilesDir6, int tilesDir
     sprite_preview::Window window{t.y, t.top, t.bottom};
     sprite_preview::ClipFlat(&window, progress, t.height);
     t.bottom = window.bottom;
-    out->drew = renderer->m_zoomLevel == 1;
+    out->drew = renderer->m_zoomLevel == 1 || zoom_levels::Intermediate(renderer->m_zoomLevel);
     out->target = t;
     if (run.draw && out->drew) {
         if (sprite->IsScaled()) {

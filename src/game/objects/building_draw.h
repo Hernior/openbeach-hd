@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/zoom_levels.h"
+
 #include "game/ui/sprite.h"
 #include "game/tables/building_behavior.h"
 #include "game/objects/building_queries.h"
@@ -399,7 +401,7 @@ template<class Env> void DrawLightMap(Env& env, Building& b, SpriteInstance& spr
     if (env.ClipRect(&x, &y, &left, &top, &width, &height)) {
         SpriteAnim& anim = Anim(sprite);
         uint8_t* frame = env.Frame(&anim, sprite.m_frameIndex, sprite.m_direction);
-        const int32_t zoom = env.ZoomLevel();
+        const int32_t zoom = zoom_levels::Native(env.ZoomLevel());
         const int32_t animWidth = anim.m_width, animHeight = anim.m_height;
         if (sprite.m_sprite->IsScaled()) {
             if (zoom == 0 || zoom == 1 || zoom == 2)

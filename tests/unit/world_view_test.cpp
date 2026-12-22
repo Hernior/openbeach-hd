@@ -149,6 +149,35 @@ OBL_TEST_CASE("world_view.zoom_keeps_the_view_centre")
     OBL_CHECK(Is(env, {"zoom1", "rain", "pos 1400 1100"}));
 }
 
+OBL_TEST_CASE("world_view.wheel_zoom_anchors_the_projected_map_point")
+{
+    Fixture f;
+    f.view->m_cameraX = 1000;
+    f.view->m_cameraY = 800;
+    Env env;
+    OBL_CHECK(ui::RequestWheelZoom(f.state, 1, 120, 240, 400));
+    ApplyZoomRequest(f.state, env);
+    OBL_CHECK(Is(env, {"zoom0", "rain", "pos 1120 1000"}));
+    OBL_CHECK_EQ(f.state.m_zoomAnchorLevel, -1);
+
+    env = Env();
+    env.zoom = 0;
+    OBL_CHECK(ui::RequestWheelZoom(f.state, 0, -240, 240, 400));
+    ApplyZoomRequest(f.state, env);
+    OBL_CHECK(Is(env, {"zoom2", "rain", "pos 640 200"}));
+
+    env = Env();
+    env.zoom = 2;
+    OBL_CHECK(!ui::RequestWheelZoom(f.state, 2, -120, 240, 400));
+    ApplyZoomRequest(f.state, env);
+    OBL_CHECK(env.calls.empty());
+
+    OBL_CHECK(ui::RequestWheelZoom(f.state, 2, 120, 240, 400));
+    ui::RequestCenteredZoom(f.state, 1);
+    ApplyZoomRequest(f.state, env);
+    OBL_CHECK(Is(env, {"zoom1", "rain", "pos 1400 1100"}));
+}
+
 OBL_TEST_CASE("world_view.camera_keys_and_edge_scroll")
 {
     Fixture f;
@@ -321,4 +350,75 @@ OBL_TEST_CASE("world_view.draw_sequences_the_three_lists_and_the_rain")
     env.calls.clear();
     DrawObjectOverlays(*f.world, env);
     OBL_CHECK(Is(env, {"surface0", "visible1", "moving1", "render n3", "render n7", "render n5", "moving0", "visible0"}));
+}
+
+OBL_TEST_CASE("world_view.smooth_wheel_accumulates_and_resets")
+{
+    ui::ViewState state;
+    state.m_zoomRequest = 1;
+    OBL_CHECK(!ui::RequestWheelZoom(state, 1, 30, 100, 200));
+    OBL_CHECK_EQ(state.m_zoomWheelRemainder, 30);
+    OBL_CHECK(!ui::RequestWheelZoom(state, 1, -20, 100, 200));
+    OBL_CHECK_EQ(state.m_zoomWheelRemainder, 10);
+    OBL_CHECK(ui::RequestWheelZoom(state, 1, 110, 150, 250));
+    OBL_CHECK_EQ(state.m_zoomRequest, 0);
+    OBL_CHECK_EQ(state.m_zoomAnchorX, 150);
+    OBL_CHECK_EQ(state.m_zoomWheelRemainder, 0);
+    OBL_CHECK(!ui::RequestWheelZoom(state, 0, 100, 100, 200));
+    OBL_CHECK(!ui::RequestWheelZoom(state, 0, -120, 100, 200, 240));
+    OBL_CHECK(ui::RequestWheelZoom(state, 0, -120, 100, 200, 240));
+    OBL_CHECK_EQ(state.m_zoomRequest, 1);
+    ui::RequestCenteredZoom(state, 1);
+    OBL_CHECK_EQ(state.m_zoomWheelRemainder, 0);
+    OBL_CHECK(ui::RequestWheelZoom(state, 1, -60, 100, 200, 60));
+    OBL_CHECK_EQ(state.m_zoomRequest, 2);
+}
+
+OBL_TEST_CASE("world_view.extended_wheel_steps_preserve_legacy_ids")
+{
+    ui::ViewState state;
+    int level = 2;
+    for (const int next : {1, 10, 11, 12, 0}) {
+        OBL_CHECK(ui::RequestWheelZoom(state, level, 120, 301, 199, 120, true));
+        OBL_CHECK(state.m_zoomRequest == next);
+        level = next;
+    }
+    OBL_CHECK(!ui::RequestWheelZoom(state, 0, 120, 301, 199, 120, true));
+    for (const int next : {12, 11, 10, 1, 2}) {
+        OBL_CHECK(ui::RequestWheelZoom(state, level, -120, 301, 199, 120, true));
+        OBL_CHECK(state.m_zoomRequest == next);
+        level = next;
+    }
+    OBL_CHECK(ui::ZoomMapOffset(300, 10) == 240);
+    OBL_CHECK(ui::ZoomMapOffset(300, 11) == 200);
+    OBL_CHECK(ui::ZoomMapOffset(350, 12) == 200);
+    OBL_CHECK(zoom_levels::Span(301, 11) == 201);
+}
+
+OBL_TEST_CASE("world_view.progressive_zoom_retains_native_ids_and_anchor")
+{
+    OBL_CHECK_EQ(zoom_levels::TransitionLevel(1, 0, 0.0f), 1);
+    OBL_CHECK_EQ(zoom_levels::TransitionLevel(1, 0, 0.5f), 11);
+    OBL_CHECK_EQ(zoom_levels::TransitionLevel(1, 0, 1.0f), 0);
+    OBL_CHECK_EQ(zoom_levels::TransitionLevel(2, 1, 0.5f), 1);
+    OBL_CHECK_EQ(zoom_levels::Step(135, 1, true), 11);
+    OBL_CHECK_EQ(zoom_levels::Step(135, -1, true), 10);
+    OBL_CHECK_EQ(zoom_levels::Span(1920, 135), 1423);
+    Fixture f;
+    struct AnimatedEnv : Env {
+        bool AnimateWheelZoom() { return true; }
+        void SetZoomLevel(int level) { zoom = level; }
+        void SetCameraPos(int x, int y) { g_fixture->view->m_cameraX = x; g_fixture->view->m_cameraY = y; }
+    } env;
+    env.dt = 0.04f;
+    f.view->m_cameraX = 1000;
+    f.view->m_cameraY = 800;
+    OBL_CHECK(ui::RequestWheelZoom(f.state, 1, 120, 240, 400, 120, true));
+    ApplyZoomRequest(f.state, env);
+    OBL_CHECK(zoom_levels::Percent(env.zoom) > 100 && zoom_levels::Percent(env.zoom) < 125);
+    for (int i = 0; i < 4; ++i) ApplyZoomRequest(f.state, env);
+    OBL_CHECK_EQ(env.zoom, 10);
+    OBL_CHECK_EQ(f.view->m_cameraX, 1048);
+    OBL_CHECK_EQ(f.view->m_cameraY, 880);
+    OBL_CHECK_EQ(f.state.m_zoomAnchorLevel, -1);
 }

@@ -103,11 +103,11 @@ struct FakeEnv {
     }
     int32_t BuildingCount() { return static_cast<int32_t>(list.size()); }
     object::Base* BuildingAt(int32_t i) { return i < static_cast<int32_t>(list.size()) ? list[i] : nullptr; }
-    void CopyRle(uint8_t*, uint8_t*, int pitch, int x, int y, int w, int h, screen::Rect* clip)
+    void CopyRle(uint8_t*, uint8_t*, int pitch, int x, int y, int w, int h, screen::Rect* bounds)
     {
         L("copy " + std::to_string(pitch) + " " + std::to_string(x) + "," + std::to_string(y) + " " + std::to_string(w) + "x" +
-                std::to_string(h) + " " + std::to_string(clip->left) + "," + std::to_string(clip->top) + "," + std::to_string(clip->right) +
-                "," + std::to_string(clip->bottom));
+                std::to_string(h) + " " + std::to_string(bounds->left) + "," + std::to_string(bounds->top) + "," + std::to_string(bounds->right) +
+                "," + std::to_string(bounds->bottom));
     }
     void CopyRleScaled(uint8_t*, uint8_t*, int pitch, int x, int y, int w, int h, screen::Rect* clipRect, double scale)
     {

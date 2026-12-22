@@ -1,6 +1,11 @@
 #pragma once
 
+#include "game/ui/display_geometry.h"
+
 namespace obl::platform {
+
+// Physical primary monitor resolution for the launcher, after SDL video initialization.
+ui::DisplaySize DetectedMonitorSize();
 
 // Builds the extended Options > Video resolution list from the primary monitor's size (game/ui/resolutions.h).
 bool InitializeResolutions();

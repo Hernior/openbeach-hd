@@ -1,0 +1,36 @@
+# Verify the explicit linear presentation filter overrides automatic sharp scaling, at fractional and unscaled window sizes.
+# @env OBL_PACK=l0
+# @env OBL_WINDOWED=1
+# @env OBL_SHARP_SCALE=1
+# @env OBL_PRESENT_FILTER=linear
+# @timeout 90
+# @gameini Language.Language=5
+# @gameini Sound.PlayListCount=0
+seed 1
+fixed-dt 0.02
+boot-gameplay scenario 1
+await gameplay
+res 800 600
+await frames 30
+# Fit the Windows CI desktop while still exercising 1.125x scaling and pillarbox bars.
+window-size 960 675
+await frames 10
+sdl-verify
+await sdl-verified >= 1 5000
+expect sdl-sharp 1
+expect sdl-linear 1
+expect sdl-pixels 607500
+expect sdl-mismatches 0
+expect sdl-bar-pixels 40500
+expect sdl-bar-mismatches 0
+window-size 800 600
+await frames 10
+sdl-verify
+await sdl-verified >= 2 5000
+expect sdl-sharp 1
+expect sdl-linear 1
+expect sdl-pixels 480000
+expect sdl-mismatches 0
+expect sdl-bar-pixels 0
+expect sdl-bar-mismatches 0
+quit

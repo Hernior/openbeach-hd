@@ -16,8 +16,8 @@ namespace settings = game::start_settings;
 
 constexpr float kChar = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
 constexpr float kHeaderHeight = 48;
-constexpr float kRowTop = 60;
-constexpr float kRowHeight = 28;
+constexpr float kRowTop = 54;
+constexpr float kRowHeight = 20;
 constexpr float kValueLeft = 236;
 constexpr float kValueRight = 412;
 constexpr float kButtonTop = kRowTop + static_cast<float>(kRowCount) * kRowHeight + 14;
@@ -48,8 +48,11 @@ std::string ScaleName(double scale)
 }
 
 // The settings row of the engine setting it edits (docs/build/settings-window.md).
-constexpr settings::Setting kRowSetting[] = {settings::kSettingCount, settings::Windowed, settings::Scale, settings::ConfineMouse,
-        settings::MaxFps, settings::VSync, settings::PlayMovie, settings::ShowAtStart};
+constexpr settings::Setting kRowSetting[] = {settings::kSettingCount, settings::Windowed, settings::kSettingCount, settings::Scale,
+        settings::kSettingCount, settings::PresentFilter, settings::HudScale, settings::MenuScale, settings::HdFonts, settings::SceneFilter,
+        settings::WheelZoom, settings::ZoomFilter, settings::ConfineMouse, settings::MaxFps, settings::VSync, settings::PlayMovie,
+        settings::ShowAtStart, settings::ShowFps};
+static_assert(std::size(kRowSetting) == kRowCount);
 
 void SetColor(SDL_Renderer* renderer, Color color)
 {
@@ -103,7 +106,12 @@ SDL_FRect RowRect(int row)
 
 } // namespace
 
-Model::Model(settings::Values values) : m_values(std::move(values)) {}
+Model::Model(settings::Values values, ui::DisplaySize monitor)
+    : m_values(std::move(values)), m_resolutions(settings::ResolutionChoices(monitor))
+{
+    if (m_resolutions.size() > 1 && std::find(m_resolutions.begin(), m_resolutions.end(), m_values.resolution) == m_resolutions.end())
+        m_values.resolution = "auto";
+}
 
 unsigned Model::TextLanguage() const
 {
@@ -126,12 +134,57 @@ RowText Model::Text(int row) const
 #else
     case Display: return {t.display, t.switchHint, v.windowed ? t.window : t.fullscreen, true};
 #endif
+    case Resolution: {
+        std::string value = m_values.resolution;
+        if (value == "auto") value = m_resolutions.size() > 1 ? "Auto " + m_resolutions.back() : "Auto";
+        return {t.resolution, t.resolutionHint, value, m_resolutions.size() > 1};
+    }
     case Size: return {t.size, t.sizeHint, ScaleName(v.scale), v.windowed};
+    case Preset: {
+        const char* value = t.presetCustom;
+        switch (settings::ActivePreset(v)) {
+        case settings::QualityPreset::Performance: value = t.presetPerformance; break;
+        case settings::QualityPreset::Balanced: value = t.presetBalanced; break;
+        case settings::QualityPreset::Quality: value = t.presetQuality; break;
+        default: break;
+        }
+        return {t.preset, t.presetHint, value, true};
+    }
+    case MenuSize: {
+        const std::string value = v.menuScale < 0 ? t.followHud : v.menuScale == 0 ? t.filterAuto : std::to_string(v.menuScale) + "%";
+        return {t.menuScale, t.menuScaleHint, value, true};
+    }
+    case OutlineFonts: return {t.hdFonts, t.hdFontsHint, onOff(v.hdFonts), true};
+    case SceneQuality: return {t.sceneFilter, t.sceneFilterHint, onOff(v.sceneFilter), true};
+    case Filter: {
+        const char* value = t.filterAuto;
+        if (v.presentFilter == config::PresentFilter::Nearest) value = t.filterNearest;
+        if (v.presentFilter == config::PresentFilter::Linear) value = t.filterLinear;
+        return {t.filter, t.filterHint, value, true};
+    }
+    case InterfaceScale: {
+        const std::string value = v.hudScale == 0 ? t.filterAuto : std::to_string(v.hudScale) + "%";
+        return {t.interfaceScale, t.interfaceScaleHint, value, true};
+    }
+    case WheelZoom: {
+        const char* value = t.wheelNormal;
+        if (v.wheelZoom == config::WheelZoomMode::Off) value = t.off;
+        if (v.wheelZoom == config::WheelZoomMode::Precise) value = t.wheelPrecise;
+        if (v.wheelZoom == config::WheelZoomMode::Fast) value = t.wheelFast;
+        return {t.wheelZoom, t.wheelZoomHint, value, true};
+    }
+    case ZoomQuality: {
+        const char* value = t.zoomAdaptive;
+        if (v.zoomFilter == zoom_filter::Mode::Nearest) value = t.filterNearest;
+        if (v.zoomFilter == zoom_filter::Mode::Legacy) value = t.zoomLegacy;
+        return {t.zoomQuality, t.zoomQualityHint, value, true};
+    }
     case Mouse: return {t.mouse, t.mouseHint, onOff(v.confineMouse), true};
     case FrameCap:
         if (v.maxFps == config::kMatchDisplayFps) return {t.frameCap, t.frameCapHint, t.matchDisplay, true};
         return {t.frameCap, t.frameCapHint, v.maxFps > 0 ? std::to_string(v.maxFps) + " fps" : std::string(t.unlimited), true};
     case VSync: return {"VSync", t.vsyncHint, onOff(v.vsync), true};
+    case FpsDisplay: return {"FPS", "FPS / CPU ms", onOff(v.showFps), true};
     case Movie: return {t.movie, t.movieHint, onOff(v.playMovie), true};
     default: return {t.show, t.showHint, onOff(v.showAtStart), true};
     }
@@ -146,6 +199,19 @@ void Model::Change(int row, int delta)
         const auto at = static_cast<int>(std::find(languages.begin(), languages.end(), m_values.language) - languages.begin());
         const int count = static_cast<int>(languages.size());
         m_values.language = languages[static_cast<size_t>(((at + delta) % count + count) % count)];
+        return;
+    }
+    if (row == Resolution) {
+        const int at = static_cast<int>(std::find(m_resolutions.begin(), m_resolutions.end(), m_values.resolution) - m_resolutions.begin());
+        const int count = static_cast<int>(m_resolutions.size());
+        m_values.resolution = m_resolutions[static_cast<size_t>(((at + delta) % count + count) % count)];
+        return;
+    }
+    if (row == Preset) {
+        int at = static_cast<int>(settings::ActivePreset(m_values));
+        if (at == static_cast<int>(settings::QualityPreset::Custom)) at = delta < 0 ? 0 : -1;
+        const int count = 3;
+        settings::ApplyPreset(m_values, static_cast<settings::QualityPreset>(((at + delta) % count + count) % count));
         return;
     }
     // The other rows step through their schema field: the options it offers, plus a value of the file it does not.
@@ -166,8 +232,8 @@ void Draw(SDL_Renderer* renderer, const Model& model, int focus)
         const RowText text = model.Text(row);
         const SDL_FRect rect = RowRect(row);
         if (row == focus) Fill(renderer, rect, kFocus);
-        Print(renderer, 20, rect.y + 5, text.label, kInk);
-        Print(renderer, 20, rect.y + 16, text.hint, kHint);
+        Print(renderer, 20, rect.y + 1, text.label, kInk);
+        Print(renderer, 20, rect.y + 11, text.hint, kHint);
         const SDL_FRect box = ValueBox(row);
         Fill(renderer, box, kBox);
         Frame(renderer, box, row == focus ? kSea : kBorder);
@@ -200,7 +266,7 @@ int HitTest(float x, float y)
 
 SDL_FRect ValueBox(int row)
 {
-    return {kValueLeft, kRowTop + row * kRowHeight + 4, kValueRight - kValueLeft, kRowHeight - 8};
+    return {kValueLeft, kRowTop + row * kRowHeight + 2, kValueRight - kValueLeft, kRowHeight - 4};
 }
 
 SDL_Texture* LayoutTexture(SDL_Renderer* renderer, float scale)

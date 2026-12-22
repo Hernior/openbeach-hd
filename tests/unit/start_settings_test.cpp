@@ -62,6 +62,10 @@ OBL_TEST_CASE("start settings: a fresh game directory gives the defaults and the
     OBL_CHECK(values.showAtStart);
     OBL_CHECK_EQ(values.maxFps, config::kDefaultMaxFps); // 60 on the desktop, match display in the browser build
     OBL_CHECK(values.scale == 1.0);
+    OBL_CHECK(values.presentFilter == config::PresentFilter::Automatic);
+    OBL_CHECK_EQ(values.hudScale, 0);
+    OBL_CHECK(values.wheelZoom == config::WheelZoomMode::Normal);
+    OBL_CHECK(values.zoomFilter == zoom_filter::Mode::Adaptive);
     // Reading writes nothing.
     OBL_CHECK(!fs::exists(dir.path / settings::kFileName));
     OBL_CHECK(!fs::exists(dir.path / "BeachLife.ini"));
@@ -85,6 +89,10 @@ OBL_TEST_CASE("start settings: a change creates the commented openbeach.ini and 
     settings::Values after = before;
     after.windowed = false;
     after.scale = 2.5;
+    after.presentFilter = config::PresentFilter::Linear;
+    after.hudScale = 175;
+    after.wheelZoom = config::WheelZoomMode::Precise;
+    after.zoomFilter = zoom_filter::Mode::Nearest;
     after.maxFps = config::kMatchDisplayFps;
     after.vsync = true;
     after.showAtStart = false;
@@ -94,6 +102,10 @@ OBL_TEST_CASE("start settings: a change creates the commented openbeach.ini and 
     OBL_CHECK(text.find("; Alt+Enter switches between the two") != std::string::npos);
     OBL_CHECK(text.find("Windowed=0\r\n") != std::string::npos);
     OBL_CHECK(text.find("Scale=2.5\r\n") != std::string::npos);
+    OBL_CHECK(text.find("PresentFilter=linear\r\n") != std::string::npos);
+    OBL_CHECK(text.find("HudScale=175\r\n") != std::string::npos);
+    OBL_CHECK(text.find("WheelZoom=2\r\n") != std::string::npos);
+    OBL_CHECK(text.find("ZoomFilter=nearest\r\n") != std::string::npos);
     OBL_CHECK(text.find("MaxFps=-1\r\n") != std::string::npos);
     OBL_CHECK(text.find("VSync=1\r\n") != std::string::npos);
     OBL_CHECK(text.find("ShowSettings=0\r\n") != std::string::npos);
@@ -155,4 +167,97 @@ OBL_TEST_CASE("start settings: the default file is created once, never replaced"
     WriteFile(dir.path / settings::kFileName, "[Display]\r\nWindowed=0\r\n");
     OBL_CHECK(settings::CreateDefaultFile(dir.path / settings::kFileName));
     OBL_CHECK_EQ(ReadFile(dir.path / settings::kFileName), std::string("[Display]\r\nWindowed=0\r\n"));
+}
+
+OBL_TEST_CASE("start settings: unknown graphics filters fall back to automatic without rewriting the file")
+{
+    test::TempPath dir("obl-start-settings");
+    const fs::path pack = MakePack(dir.path, "en", {"en"});
+    const fs::path file = dir.path / settings::kFileName;
+    const std::string original = "[Display]\r\nPresentFilter=unknown\r\n";
+    WriteFile(file, original);
+    const auto before = settings::Load(dir.path, pack);
+    OBL_CHECK(before.presentFilter == config::PresentFilter::Automatic);
+    OBL_CHECK_EQ(ReadFile(file), original);
+    auto after = before;
+    settings::Set(after, settings::PresentFilter, "nearest");
+    OBL_REQUIRE(settings::Save(dir.path, before, after));
+    OBL_CHECK(settings::Load(dir.path, pack).presentFilter == config::PresentFilter::Nearest);
+    settings::Set(after, settings::PresentFilter, "invalid");
+    OBL_CHECK(after.presentFilter == config::PresentFilter::Nearest);
+}
+
+OBL_TEST_CASE("start settings: automatic resolution follows the monitor and manual resolution is saved")
+{
+    test::TempPath dir("obl-start-settings");
+    const fs::path pack = MakePack(dir.path, "en", {"en"});
+    const fs::path main = dir.path / "BeachLife.ini";
+    OBL_REQUIRE(settings::SaveResolution(dir.path, "auto", {1920, 1080}));
+    OBL_CHECK_EQ(ini::ReadInt(main, "Video", "ResWidth", 0), 1920);
+    OBL_CHECK_EQ(ini::ReadInt(main, "Video", "ResHeight", 0), 1080);
+    OBL_CHECK_EQ(settings::Load(dir.path, pack).resolution, std::string("auto"));
+    OBL_REQUIRE(settings::SaveResolution(dir.path, "auto", {2560, 1440}));
+    OBL_CHECK_EQ(ini::ReadInt(main, "Video", "ResWidth", 0), 2560);
+    OBL_REQUIRE(settings::SaveResolution(dir.path, "1280x720", {1920, 1080}));
+    OBL_CHECK_EQ(settings::Load(dir.path, pack).resolution, std::string("1280x720"));
+    OBL_CHECK_EQ(ini::ReadInt(main, "Video", "ResHeight", 0), 720);
+    OBL_CHECK(!settings::SaveResolution(dir.path, "3840x2160", {1920, 1080}));
+    OBL_CHECK(settings::SaveResolution(dir.path, "auto", {}));
+    OBL_CHECK_EQ(settings::Load(dir.path, pack).resolution, std::string("1280x720"));
+}
+
+OBL_TEST_CASE("start settings: invalid UI scale falls back without changing the file")
+{
+    test::TempPath dir("obl-start-settings");
+    const fs::path pack = MakePack(dir.path, "en", {"en"});
+    const fs::path file = dir.path / settings::kFileName;
+    WriteFile(file, "[Display]\r\nHudScale=999\r\nScale=2\r\n");
+    const auto before = settings::Load(dir.path, pack);
+    OBL_CHECK_EQ(before.hudScale, 0);
+    auto after = before;
+    settings::Set(after, settings::HudScale, "125");
+    OBL_CHECK_EQ(after.hudScale, 125);
+    settings::Set(after, settings::HudScale, "invalid");
+    OBL_CHECK_EQ(after.hudScale, 125);
+    OBL_REQUIRE(settings::Save(dir.path, before, after));
+    OBL_CHECK_EQ(settings::Load(dir.path, pack).hudScale, 125);
+    OBL_CHECK_EQ(ini::ReadInt(file, "Display", "Scale", 0), 2);
+    settings::Set(after, settings::HudScale, "auto");
+    OBL_REQUIRE(settings::Save(dir.path, settings::Load(dir.path, pack), after));
+    OBL_CHECK_EQ(settings::Load(dir.path, pack).hudScale, 0);
+}
+
+OBL_TEST_CASE("start settings: graphics presets and independent menu settings survive save and reload")
+{
+    test::TempPath dir("obl-start-settings");
+    const fs::path pack = MakePack(dir.path, "en", {"en"});
+    const auto before = settings::Load(dir.path, pack);
+    auto after = before;
+    OBL_CHECK(settings::ActivePreset(after) == settings::QualityPreset::Quality);
+    settings::ApplyPreset(after, settings::QualityPreset::Performance);
+    OBL_CHECK(settings::ActivePreset(after) == settings::QualityPreset::Performance);
+    OBL_CHECK(after.hdFonts && !after.sceneFilter);
+    settings::Set(after, settings::MenuScale, "200");
+    settings::Set(after, settings::HudScale, "125");
+    settings::Set(after, settings::HdFonts, "0");
+    OBL_CHECK(settings::ActivePreset(after) == settings::QualityPreset::Custom);
+    OBL_REQUIRE(settings::Save(dir.path, before, after));
+    OBL_CHECK(settings::Load(dir.path, pack) == after);
+    settings::ApplyPreset(after, settings::QualityPreset::Balanced);
+    OBL_CHECK(settings::ActivePreset(after) == settings::QualityPreset::Balanced);
+    OBL_CHECK(after.menuScale == 200 && after.hudScale == 125);
+}
+
+OBL_TEST_CASE("start settings: optional FPS display survives save and preset changes")
+{
+    test::TempPath dir("obl-fps-settings");
+    const fs::path pack = MakePack(dir.path, "en", {"en"});
+    const auto before = settings::Load(dir.path, pack);
+    OBL_CHECK(!before.showFps);
+    auto after = before;
+    settings::Set(after, settings::ShowFps, "1");
+    settings::ApplyPreset(after, settings::QualityPreset::Performance);
+    OBL_CHECK(after.showFps);
+    OBL_REQUIRE(settings::Save(dir.path, before, after));
+    OBL_CHECK(settings::Load(dir.path, pack).showFps);
 }

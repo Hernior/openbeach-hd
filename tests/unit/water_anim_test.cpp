@@ -195,3 +195,23 @@ OBL_TEST_CASE("water_anim.load_sheet_reproduces_the_sheet_masks")
     }
     Free(*anim);
 }
+
+OBL_TEST_CASE("water_anim.next_mask_decode_leaves_current_frame_and_phase_intact")
+{
+    auto anim = NewAnim();
+    uint8_t data[]{4, static_cast<uint8_t>(-4)};
+    anim->m_data = data;
+    anim->m_loaded = 1;
+    anim->m_frameOffset[0] = 0;
+    anim->m_frameRuns[0] = 1;
+    anim->m_frameOffset[1] = 1;
+    anim->m_frameRuns[1] = 1;
+    Update(*anim, 0.0f);
+    std::vector<uint8_t> next(sizeof(anim->m_mask), 0xcd);
+    DecodeMask(*anim, 1, next.data());
+    OBL_CHECK_EQ(anim->m_lastFrame, 0);
+    OBL_CHECK_EQ(anim->m_mask[0], 1);
+    OBL_CHECK_EQ(next[0], 0);
+    OBL_CHECK_EQ(BlendWeight(0.0f), 0);
+    OBL_CHECK_EQ(BlendWeight(0.2f), 50);
+}

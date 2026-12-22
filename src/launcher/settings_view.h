@@ -14,9 +14,12 @@ namespace obl::launcher::settings_view {
 
 // The layout in units of the built-in 8x8 font; LayoutTexture and Present scale it to the window.
 constexpr int kWidth = 432;
-constexpr int kHeight = 344;
+constexpr int kHeight = 468;
 
-enum Row { Language, Display, Size, Mouse, FrameCap, VSync, Movie, ShowAtStart, kRowCount };
+enum Row {
+    Language, Display, Resolution, Size, Preset, Filter, InterfaceScale, MenuSize, OutlineFonts, SceneQuality, WheelZoom, ZoomQuality,
+    Mouse, FrameCap, VSync, Movie, ShowAtStart, FpsDisplay, kRowCount
+};
 // Keyboard focus: a row, then the two buttons.
 constexpr int kQuitFocus = kRowCount;
 constexpr int kPlayFocus = kRowCount + 1;
@@ -31,7 +34,7 @@ struct RowText {
 // The settings as the window edits them.
 class Model {
 public:
-    explicit Model(game::start_settings::Values values);
+    explicit Model(game::start_settings::Values values, ui::DisplaySize monitor = {});
 
     const game::start_settings::Values& Values() const { return m_values; }
     // The game language the window speaks: the one selected in it.
@@ -41,15 +44,16 @@ public:
 
 private:
     game::start_settings::Values m_values;
+    std::vector<std::string> m_resolutions;
 };
 
-// Draws the window into the renderer's 432x344 area at its current render scale.
+// Draws the window into the renderer's 432x468 area at its current render scale.
 void Draw(SDL_Renderer* renderer, const Model& model, int focus);
 
 // The texture the layout is drawn into at a whole multiple, the window scale rounded up: the 8x8 font stays crisp there, and
 // Present scales it down with linear filtering, so a window at 1.5x shows even letters instead of uneven pixel columns.
 SDL_Texture* LayoutTexture(SDL_Renderer* renderer, float scale);
-// Draws the window into `layout`, then `layout` into the renderer's logical 432x344 area; the caller presents.
+// Draws the window into `layout`, then `layout` into the renderer's logical 432x468 area; the caller presents.
 void Present(SDL_Renderer* renderer, SDL_Texture* layout, const Model& model, int focus);
 
 // The row or button under a point of the layout, -1 for none.

@@ -27,7 +27,7 @@ template<class Env> MapCache* Construct(MapCache& map, const char* path, Env& en
     return &map;
 }
 
-template<class Env> void Close(MapCache& map, Env& env)
+template<class Env> void Close(MapCache& /*map*/, Env& env)
 {
     env.Close();
 }

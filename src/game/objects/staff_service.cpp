@@ -74,7 +74,7 @@ struct UpdateEnv {
     void Fatal(const char* name) { FatalError("Update of staff member \"%s\" failed", name); }
 };
 
-char RunHasState(ServiceStaff* employee, uint32_t state)
+char RunHasState(ServiceStaff* /*employee*/, uint32_t state)
 {
     g_hasState.Count();
     return svc::HasState(state);

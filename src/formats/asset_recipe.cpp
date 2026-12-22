@@ -170,7 +170,7 @@ void ApplyMirror(const RgbaImage& src, const RecipeOp& op, RgbaImage& dst)
     }
 }
 
-void ApplyScale(const RgbaImage& src, const RecipeOp& op, RgbaImage& dst)
+void ApplyScale(const RgbaImage& src, const RecipeOp& op, RgbaImage& dst, bool alphaAware = false)
 {
     dst.width = op.width;
     dst.height = op.height;
@@ -230,11 +230,54 @@ void ApplyScale(const RgbaImage& src, const RecipeOp& op, RgbaImage& dst)
             const uint8_t* p01 = src.pixels.data() + (row1 + static_cast<size_t>(x0)) * 4;
             const uint8_t* p11 = src.pixels.data() + (row1 + static_cast<size_t>(x1)) * 4;
             uint8_t* out = dst.pixels.data() + (static_cast<size_t>(y) * dw + static_cast<size_t>(x)) * 4;
+            if (alphaAware) {
+                // Interpolate premultiplied colors, then return to straight RGBA. Fully transparent source colors must not bleed.
+                const uint64_t weights[] = {invWx * invWy, wx * invWy, invWx * wy, wx * wy};
+                const uint8_t* samples[] = {p00, p10, p01, p11};
+                uint64_t alpha = 0;
+                uint64_t colors[3] = {};
+                for (int i = 0; i < 4; ++i) {
+                    const uint64_t contribution = weights[i] * samples[i][3];
+                    alpha += contribution;
+                    for (int c = 0; c < 3; ++c) colors[c] += contribution * samples[i][c];
+                }
+                out[3] = static_cast<uint8_t>((alpha + (uint64_t{1} << 31)) >> 32);
+                for (int c = 0; c < 3; ++c) out[c] = out[3] ? static_cast<uint8_t>((colors[c] + alpha / 2) / alpha) : 0;
+                continue;
+            }
             for (int c = 0; c < 4; ++c) {
                 const uint64_t top = static_cast<uint64_t>(p00[c]) * invWx + static_cast<uint64_t>(p10[c]) * wx;
                 const uint64_t bot = static_cast<uint64_t>(p01[c]) * invWx + static_cast<uint64_t>(p11[c]) * wx;
                 const uint64_t val = top * invWy + bot * wy;
                 out[c] = static_cast<uint8_t>((val + (uint64_t{1} << 31)) >> 32);
+            }
+        }
+    }
+}
+
+// Compare each color to its four alpha-weighted neighbors. Keep coverage unchanged and avoid halos from hidden RGB.
+void ApplySharpen(const RgbaImage& src, int sharpness, RgbaImage& dst)
+{
+    dst = src;
+    for (int y = 0; y < src.height; ++y) {
+        for (int x = 0; x < src.width; ++x) {
+            const size_t offset = (static_cast<size_t>(y) * src.width + x) * 4;
+            if (!src.pixels[offset + 3]) continue;
+            const int xs[] = {std::max(x - 1, 0), std::min(x + 1, src.width - 1), x, x};
+            const int ys[] = {y, y, std::max(y - 1, 0), std::min(y + 1, src.height - 1)};
+            int weight = 0;
+            int colors[3] = {};
+            for (int i = 0; i < 4; ++i) {
+                const uint8_t* pixel = src.pixels.data() + (static_cast<size_t>(ys[i]) * src.width + xs[i]) * 4;
+                weight += pixel[3];
+                for (int c = 0; c < 3; ++c) colors[c] += pixel[c] * pixel[3];
+            }
+            if (!weight) continue;
+            for (int c = 0; c < 3; ++c) {
+                const int center = src.pixels[offset + c];
+                const int average = (colors[c] + weight / 2) / weight;
+                const int delta = (center - average) * sharpness / 100;
+                dst.pixels[offset + c] = static_cast<uint8_t>(std::clamp(center + delta, 0, 255));
             }
         }
     }
@@ -578,6 +621,7 @@ bool ParseAssetRecipe(std::string_view text, const json_schema::Registry& schema
         parsed.hasSpriteOptions = true;
         parsed.sprite.kind = sp->value("kind", std::string("ui"));
         parsed.sprite.animation = sp->value("animation", std::string("idle"));
+        parsed.sprite.scale = sp->value("scale", 1);
         if (const auto hs = sp->find("hotspot"); hs != sp->end()) {
             parsed.sprite.hotspotX = (*hs)[0].get<int>();
             parsed.sprite.hotspotY = (*hs)[1].get<int>();
@@ -606,6 +650,10 @@ bool ParseAssetRecipe(std::string_view text, const json_schema::Registry& schema
             op.width = item.at("width").get<int>();
             op.height = item.at("height").get<int>();
             op.filter = item.value("filter", std::string("bilinear")) == "nearest" ? ScaleFilter::Nearest : ScaleFilter::Bilinear;
+        } else if (kind == "upscale") {
+            op.kind = RecipeOpKind::Upscale;
+            op.factor = item.at("factor").get<int>();
+            op.sharpness = item.value("sharpness", 30);
         } else if (kind == "blur") {
             op.kind = RecipeOpKind::Blur;
             op.radius = item.at("radius").get<int>();
@@ -663,6 +711,23 @@ bool ApplyRecipeOperations(const RgbaImage& input, std::span<const RecipeOp> ope
             }
             ApplyScale(current, op, next);
             break;
+        case RecipeOpKind::Upscale: {
+            if (op.factor < 2 || op.factor > 4 || op.sharpness < 0 || op.sharpness > 100 ||
+                    current.width > kMaxRecipeImageSide / op.factor || current.height > kMaxRecipeImageSide / op.factor) {
+                error = "operation " + std::to_string(i) + ": upscale parameters or output size out of range";
+                return false;
+            }
+            RecipeOp scale;
+            scale.width = current.width * op.factor;
+            scale.height = current.height * op.factor;
+            RgbaImage enlarged;
+            ApplyScale(current, scale, enlarged, true);
+            if (op.sharpness)
+                ApplySharpen(enlarged, op.sharpness, next);
+            else
+                next = std::move(enlarged);
+            break;
+        }
         case RecipeOpKind::Blur:
             if (op.radius < 1 || op.radius > 64 || op.passes < 1 || op.passes > 5) {
                 error = "operation " + std::to_string(i) + ": blur parameters out of range";
@@ -712,6 +777,10 @@ bool EncodeRecipeSprite(const RgbaImage& image, std::string_view outputJsonPath,
         error = "sprite output must be sprites/<key>.json";
         return false;
     }
+    if (options.scale < 1 || options.scale > 4 || image.width % options.scale || image.height % options.scale) {
+        error = "sprite scale must be 1..4 and divide both texture dimensions";
+        return false;
+    }
     const int paletteColors = options.hasPaletteColors ? options.paletteColors : (options.kind == "character" ? 64 : 256);
     if (paletteColors != 64 && paletteColors != 256) {
         error = "palette_colors must be 64 or 256";
@@ -739,6 +808,7 @@ bool EncodeRecipeSprite(const RgbaImage& image, std::string_view outputJsonPath,
     doc["name"] = key;
     doc["kind"] = options.kind;
     doc["pixels"] = "indexed";
+    if (options.scale != 1) doc["scale"] = options.scale;
     doc["palettes"] = palRel;
     doc["palette_colors"] = paletteColors;
     nlohmann::ordered_json anim;

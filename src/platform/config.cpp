@@ -40,6 +40,8 @@ void Load(const Text16& gameDirectory, bool createDefaults)
     g_settings.windowed = ReadBool(path, "Display", "Windowed", g_settings.windowed);
     g_settings.confineMouse = ReadBool(path, "Display", "ConfineMouse", g_settings.confineMouse);
     g_settings.maxFps = ini::ReadInt(path, "Display", "MaxFps", g_settings.maxFps);
+    g_settings.showFps = !os::HasEnv("OBL_SCRIPT") && ReadBool(path, "Display", "ShowFps", false);
+    if (const auto value = os::GetEnv("OBL_SHOW_FPS")) g_settings.showFps = *value == "1";
     g_settings.vsync = ReadBool(path, "Display", "VSync", false);
     g_settings.profile = ReadBool(path, "Debug", "Profile", false);
     g_settings.profileHitchMs = ini::ReadInt(path, "Debug", "ProfileHitchMs", 0);
@@ -77,6 +79,51 @@ void Load(const Text16& gameDirectory, bool createDefaults)
     const Text16 scaleValue(scaleWide.begin(), scaleWide.end());
     g_settings.scale = 1.0;
     if (!ui::ParseScale(scaleValue.c_str(), &g_settings.scale)) OBL_LOG("config: invalid Scale, using 1");
+    g_settings.rendererBackend = ini::ReadString(path, "Display", "RendererBackend", "auto", 64);
+    if (const auto value = os::GetEnv("OBL_RENDERER_BACKEND")) g_settings.rendererBackend = *value;
+    if (os::HasEnv("OBL_SCRIPT") && !os::HasEnv("OBL_RENDERER_BACKEND")) g_settings.rendererBackend = "auto";
+    if (!ValidRendererBackend(g_settings.rendererBackend)) {
+        OBL_LOG("config: invalid RendererBackend, using auto");
+        g_settings.rendererBackend = "auto";
+    }
+    std::string filterText = ini::ReadString(path, "Display", "PresentFilter", "auto", 64);
+    if (const auto value = os::GetEnv("OBL_PRESENT_FILTER")) filterText = *value;
+    const auto filter = ParsePresentFilter(filterText);
+    g_settings.presentFilter = filter.value_or(PresentFilter::Automatic);
+    if (!filter) OBL_LOG("config: invalid PresentFilter, using auto");
+    // Scripted reference runs retain their original presentation unless explicitly opted in.
+    std::string hud = ini::ReadString(path, "Display", "HudScale", "auto", 64);
+    if (os::HasEnv("OBL_SCRIPT")) hud = "100";
+    if (const auto value = os::GetEnv("OBL_HUD_SCALE")) hud = *value;
+    const auto hudScale = ParseHudScale(hud);
+    g_settings.hudScale = hudScale.value_or(0);
+    if (!hudScale) OBL_LOG("config: invalid HudScale, using auto");
+    std::string menu = ini::ReadString(path, "Display", "MenuScale", "inherit", 64);
+    if (os::HasEnv("OBL_SCRIPT")) menu = "inherit";
+    if (const auto value = os::GetEnv("OBL_MENU_SCALE")) menu = *value;
+    g_settings.menuScale = menu == "inherit" ? -1 : ParseHudScale(menu).value_or(-1);
+    std::string zoom = ini::ReadString(path, "Display", "ZoomFilter", "adaptive", 64);
+    if (os::HasEnv("OBL_SCRIPT")) zoom = "legacy"; // keep existing image-reference runs stable
+    if (const auto value = os::GetEnv("OBL_ZOOM_FILTER")) zoom = *value;
+    const auto zoomMode = zoom_filter::Parse(zoom);
+    g_settings.zoomFilter = zoomMode.value_or(zoom_filter::Mode::Adaptive);
+    if (!zoomMode) OBL_LOG("config: invalid ZoomFilter, using adaptive");
+    std::string wheel = ini::ReadString(path, "Display", "WheelZoom", "1", 64);
+    if (const auto value = os::GetEnv("OBL_WHEEL_ZOOM")) wheel = *value;
+    const auto wheelMode = ParseWheelZoomMode(wheel);
+    g_settings.wheelZoomUnits = WheelZoomUnits(wheelMode.value_or(WheelZoomMode::Normal));
+    g_settings.wheelZoom = g_settings.wheelZoomUnits != 0;
+    g_settings.hdFonts = !os::HasEnv("OBL_SCRIPT") && ReadBool(path, "Display", "HdFonts", true);
+    if (const auto value = os::GetEnv("OBL_HD_FONTS")) g_settings.hdFonts = *value == "1";
+    g_settings.hdEffects = !os::HasEnv("OBL_SCRIPT") && ReadBool(path, "Display", "HdEffects", true);
+    if (const auto value = os::GetEnv("OBL_HD_EFFECTS")) g_settings.hdEffects = *value == "1";
+    g_settings.sceneFilter = !os::HasEnv("OBL_SCRIPT") && ReadBool(path, "Display", "SceneFilter", true);
+    if (const auto value = os::GetEnv("OBL_SCENE_FILTER")) g_settings.sceneFilter = *value == "1";
+    g_settings.extendedZoom = !os::HasEnv("OBL_SCRIPT") && ini::ReadString(path, "Display", "ExtendedZoom", "1", 64) != "0";
+    if (const auto value = os::GetEnv("OBL_EXTENDED_ZOOM")) g_settings.extendedZoom = *value == "1";
+    g_settings.smoothWheelZoom = !os::HasEnv("OBL_SCRIPT") && ReadBool(path, "Display", "SmoothWheelZoom", true);
+    if (const auto value = os::GetEnv("OBL_SMOOTH_WHEEL_ZOOM")) g_settings.smoothWheelZoom = *value == "1";
+    if (!wheelMode) OBL_LOG("config: invalid WheelZoom, using normal");
     if (const auto value = os::GetEnv("OBL_WINDOWED")) g_settings.windowed = std::atoi(value->c_str()) != 0;
     if (const auto value = os::GetEnv("OBL_MAXFPS")) g_settings.maxFps = std::atoi(value->c_str());
     if (const auto value = os::GetEnv("OBL_VSYNC")) g_settings.vsync = std::atoi(value->c_str()) != 0;

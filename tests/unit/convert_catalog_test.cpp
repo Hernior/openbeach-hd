@@ -118,9 +118,9 @@ void CompareWithEngine(const std::string& text, const WorldParams* loaded = null
             foldKeys(params->m_beers);
             foldKeys(params->m_fines);
             for (auto& t : params->m_tables) {
-                for (std::string* text : {&t.m_TableSprite, &t.m_ChairSprite, &t.m_SitDownAnim, &t.m_GetUpAnim, &t.m_waiterSprite,
+                for (std::string* field : {&t.m_TableSprite, &t.m_ChairSprite, &t.m_SitDownAnim, &t.m_GetUpAnim, &t.m_waiterSprite,
                              &t.m_waiterWalkAnim, &t.m_waiterServeAnim, &t.m_callWaiterAnim, &t.m_waitWaiterAnim})
-                    *text = Str(*text);
+                    *field = Str(*field);
                 for (auto& anim : t.m_satDownAnims) anim = Str(anim);
             }
         }
