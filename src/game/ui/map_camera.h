@@ -13,6 +13,8 @@ struct Screen {
     int zoomLevel;
     float zoomScale;
     int guiBarHeight;
+    bool modernMotion = false;
+    float frameSeconds = 1.0f / 60.0f;
 };
 
 double SmoothStep(float t);
@@ -21,7 +23,7 @@ void Clamp(ui::MapView& view, int zoomLevel);
 
 void AddVelocity(ui::MapView& view, float x, float y);
 
-void UpdateTween(ui::MapView& view, float gameTime);
+void UpdateTween(ui::MapView& view, float gameTime, bool exactEndpoint = false);
 
 void SetPosition(ui::MapView& view, int zoomLevel, int x, int y);
 

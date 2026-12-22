@@ -125,16 +125,21 @@ void AddVelocity(ui::MapView& view, float x, float y)
     if (BelowOrNan(view.m_velocityY, -kMaxSpeed)) view.m_velocityY = -kMaxSpeed;
 }
 
-void UpdateTween(ui::MapView& view, float gameTime)
+void UpdateTween(ui::MapView& view, float gameTime, bool exactEndpoint)
 {
     if (!view.m_movingMap) return;
 
-    const double share = (static_cast<double>(gameTime) - view.m_moveMapStartTime) / view.m_moveMapDuration;
-    if (share > 1.0) {
+    double share = (static_cast<double>(gameTime) - view.m_moveMapStartTime) / view.m_moveMapDuration;
+    if (exactEndpoint) {
+        if (!(view.m_moveMapDuration > 0.0f)) share = 1.0;
+        else if (!(share >= 0.0)) share = 0.0;
+    }
+    if (share > 1.0 || (exactEndpoint && share >= 1.0)) {
         view.m_movingMap = 0;
         view.m_mapLocked = 0;
         view.m_cameraPositionX = static_cast<float>(view.m_moveMapDestX);
         view.m_cameraPositionY = static_cast<float>(view.m_moveMapDestY);
+        if (exactEndpoint) return;
     }
     const double step = SmoothStep(static_cast<float>(share));
     const int dx = static_cast<int>(Wrap(view.m_moveMapDestX) - Wrap(view.m_moveMapStartX));
@@ -156,8 +161,12 @@ bool ScrollTo(ui::MapView& view, const Screen& screen, const map_math::Terrain& 
     const int mapY = FloatToIntWrap(static_cast<double>(y) * render_geometry::kWorldYScale);
     const int lift = FloatToIntWrap(map_math::TerrainHeight(terrain, mapX, mapY));
 
-    const int halfW = zoom_levels::Intermediate(screen.zoomLevel) ? zoom_levels::Offset(static_cast<int>(screen.width >> 1), screen.zoomLevel) : static_cast<int>(screen.width >> 1);
-    const int halfH = zoom_levels::Intermediate(screen.zoomLevel) ? zoom_levels::Offset(static_cast<int>(screen.height >> 1), screen.zoomLevel) : static_cast<int>(screen.height >> 1);
+    const auto halfSpan = [&](int visible, uint32_t full) {
+        if (screen.modernMotion && visible > 0) return zoom_levels::Offset(visible / 2, screen.zoomLevel);
+        const int half = static_cast<int>(full >> 1);
+        return zoom_levels::Intermediate(screen.zoomLevel) ? zoom_levels::Offset(half, screen.zoomLevel) : half;
+    };
+    const int halfW = halfSpan(view.m_viewWidth, screen.width), halfH = halfSpan(view.m_viewHeight, screen.height);
     const int left = static_cast<int>(Wrap(mapX) - Wrap(halfW));
     const int top = static_cast<int>(Wrap(mapY) - Wrap(lift) - Wrap(halfH));
     if (BelowOrNan(seconds, 1.1920928955078125e-07)) {
@@ -185,7 +194,7 @@ Frame Update(ui::MapView& view, const Screen& screen, float gameTime)
     if (view.m_mapLocked) {
         if (view.m_movingMap) {
             frame.redraw = true;
-            UpdateTween(view, gameTime);
+            UpdateTween(view, gameTime, screen.modernMotion);
             view.m_cameraX = FloatToIntWrap(view.m_cameraPositionX);
             view.m_cameraY = FloatToIntWrap(view.m_cameraPositionY);
             Clamp(view, screen.zoomLevel);
@@ -193,8 +202,18 @@ Frame Update(ui::MapView& view, const Screen& screen, float gameTime)
         return frame;
     }
 
-    view.m_cameraPositionX = static_cast<float>(static_cast<double>(view.m_velocityX) + view.m_cameraPositionX);
-    view.m_cameraPositionY = static_cast<float>(static_cast<double>(view.m_velocityY) + view.m_cameraPositionY);
+    // Velocity is expressed in pixels per 60 Hz frame. Integrate the idle damping over the
+    // elapsed time, capping a stall to four frames so switching windows cannot fling the camera.
+    const double frames = screen.modernMotion && std::isfinite(screen.frameSeconds)
+            ? std::clamp(static_cast<double>(screen.frameSeconds) * 60.0, 0.0, 4.0) : 1.0;
+    const double damping = screen.modernMotion ? std::pow(0.5, frames) : 0.5;
+    const bool idleX = BelowOrNan(std::fabs(static_cast<double>(view.m_lastInputX)), kInputEpsilon);
+    const bool idleY = BelowOrNan(std::fabs(static_cast<double>(view.m_lastInputY)), kInputEpsilon);
+    const double travelX = screen.modernMotion && idleX ? 2.0 * (1.0 - damping) : frames;
+    const double travelY = screen.modernMotion && idleY ? 2.0 * (1.0 - damping) : frames;
+    const int oldX = view.m_cameraX, oldY = view.m_cameraY;
+    view.m_cameraPositionX = static_cast<float>(view.m_velocityX * travelX + view.m_cameraPositionX);
+    view.m_cameraPositionY = static_cast<float>(view.m_velocityY * travelY + view.m_cameraPositionY);
     view.m_cameraX = FloatToIntWrap(view.m_cameraPositionX);
     view.m_cameraY = FloatToIntWrap(view.m_cameraPositionY);
     Clamp(view, screen.zoomLevel);
@@ -206,10 +225,9 @@ Frame Update(ui::MapView& view, const Screen& screen, float gameTime)
     frame.centre[1] = FloatToIntWrap(static_cast<double>(screen.height) / screen.zoomScale * 0.5 + view.m_cameraY);
     frame.listener = true;
 
-    if (BelowOrNan(std::fabs(static_cast<double>(view.m_lastInputX)), kInputEpsilon))
-        view.m_velocityX = static_cast<float>(static_cast<double>(view.m_velocityX) * 0.5);
-    if (BelowOrNan(std::fabs(static_cast<double>(view.m_lastInputY)), kInputEpsilon))
-        view.m_velocityY = static_cast<float>(static_cast<double>(view.m_velocityY) * 0.5);
+    if (idleX) view.m_velocityX = static_cast<float>(static_cast<double>(view.m_velocityX) * damping);
+    if (idleY) view.m_velocityY = static_cast<float>(static_cast<double>(view.m_velocityY) * damping);
+    if (screen.modernMotion && (oldX != view.m_cameraX || oldY != view.m_cameraY)) frame.redraw = true;
 
     const double vx = view.m_velocityX, vy = view.m_velocityY;
     const float squared = static_cast<float>(vx * vx + vy * vy);

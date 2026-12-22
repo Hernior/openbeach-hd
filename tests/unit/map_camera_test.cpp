@@ -247,3 +247,39 @@ OBL_TEST_CASE("map_camera.setters")
     Unlock(view);
     OBL_CHECK(!view.m_mapLocked);
 }
+
+OBL_TEST_CASE("map_camera.modern_tween_finishes_at_destination_and_centers_visible_map")
+{
+    auto view = MakeView();
+    auto screen = MakeScreen(0);
+    screen.modernMotion = true;
+    OBL_CHECK(!ScrollTo(view, screen, kFlat, 2000.0f, 2000.0f, 1.0f, 5.0f));
+    OBL_CHECK_EQ(view.m_moveMapDestX, 1800);
+    OBL_CHECK_EQ(view.m_moveMapDestY, 875);
+    Update(view, screen, 6.5f);
+    OBL_CHECK_EQ(view.m_cameraX, 1800);
+    OBL_CHECK_EQ(view.m_cameraY, 875);
+    OBL_CHECK(!view.m_movingMap && !view.m_mapLocked);
+    view = MakeView();
+    OBL_CHECK(!ScrollTo(view, screen, kFlat, 2000.0f, 2000.0f, 1.0f, 5.0f));
+    Update(view, screen, 6.0f);
+    OBL_CHECK(!view.m_movingMap && !view.m_mapLocked);
+}
+
+OBL_TEST_CASE("map_camera.modern_idle_decay_is_independent_of_frame_rate")
+{
+    float positions[3]{};
+    const int rates[] = {30, 60, 120};
+    for (int i = 0; i < 3; ++i) {
+        auto view = MakeView();
+        auto screen = MakeScreen();
+        screen.modernMotion = true;
+        screen.frameSeconds = 1.0f / rates[i];
+        view.m_velocityX = 60.0f;
+        for (int frame = 0; frame < rates[i]; ++frame) Update(view, screen, 0.0f);
+        positions[i] = view.m_cameraPositionX;
+        OBL_CHECK_EQ(view.m_velocityX, 0.0f);
+    }
+    OBL_CHECK(std::abs(positions[0] - positions[1]) < 0.2f);
+    OBL_CHECK(std::abs(positions[1] - positions[2]) < 0.2f);
+}

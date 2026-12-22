@@ -24,3 +24,11 @@ The launcher exposes HD fonts, scene detail, and independent HUD and menu scales
 With adaptive zoom filtering, a directionally weighted low-contrast filter reduces pixel noise in green, teal and muted warm areas, while bounded local contrast enhancement sharpens muted structural midtones. Strong edges are preserved and the sharpening pass cannot create channel extrema. It operates only on the presented world, before menus and overlays. It does not alter assets, simulation, input or saves. Strong colour boundaries and the outermost pixels remain unchanged. Nearest and legacy modes are not affected.
 
 Set `SceneFilter=0` in `[Display]` (or `OBL_SCENE_FILTER=0` for an environment override) to disable this extra pass independently. It is disabled in scripted runs unless explicitly enabled. Compare water, sand, vegetation and buildings at all zoom levels; measure frame time with and without the filter. The effect is deliberately subtle and cannot recover detail absent from the original art.
+
+## Camera motion
+
+Interactive camera travel uses elapsed frame time and an exponential idle slowdown referenced to 60 Hz. Long stalls are
+capped to prevent a camera jump. Camera targeting uses the visible map dimensions and the active zoom ratio, excluding
+the HUD. A completed camera tween stops at its actual destination rather than extrapolating past the end. Headless and
+scripted runs retain the reference camera motion for reproducibility. Compare edge scrolling, keyboard scrolling, right
+drag and minimap targeting at 30, 60 and 120 fps, including a long frame and all zoom levels.

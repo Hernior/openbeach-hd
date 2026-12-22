@@ -4,6 +4,9 @@
 #include "game/ui/map_view.h"
 
 #include "core/fatal.h"
+#include "core/config.h"
+#include "core/os.h"
+#include "game/game/game.h"
 #include "game/ui/sound_types.h"
 #include "core/log.h"
 #include "core/frame_profiler.h"
@@ -23,8 +26,12 @@ using ui::Renderer;
 map_camera::Screen ScreenOf(const Renderer* renderer)
 {
     if (!renderer) return {};
+    static const bool scripted = os::HasEnv("OBL_SCRIPT");
+    const bool modern = !scripted && !config::Get().headless;
+    const auto* clock = game::GetGameClock();
+    const float seconds = clock ? clock->m_deltaTime : 1.0f / 60.0f;
     return {static_cast<uint32_t>(renderer->m_width), static_cast<uint32_t>(renderer->m_height), renderer->m_zoomLevel,
-            renderer->m_zoomScale, bar_layout::MapTrim(renderer->m_bottomTrim)};
+            renderer->m_zoomScale, bar_layout::MapTrim(renderer->m_bottomTrim), modern, seconds};
 }
 
 int ZoomOf(const MapView* view)
