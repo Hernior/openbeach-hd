@@ -151,6 +151,33 @@ inline const std::vector<AxisSample>& HorizontalSamples(int width, int percent, 
     return samples;
 }
 
+// A connected, similarly colored neighborhood may contribute to the anchor pixel. A lone
+// diagonal is not enough: this prevents color leaking across thin objects and checkerboard patterns.
+template<bool rgb555>
+inline uint16_t AdaptiveCell(uint16_t a, uint16_t b, uint16_t c, uint16_t d, int fx, int fy)
+{
+    const bool nb = Near<rgb555>(a, b), nc = Near<rgb555>(a, c);
+    const bool nd = Near<rgb555>(a, d) && ((nb && Near<rgb555>(b, d)) || (nc && Near<rgb555>(c, d)));
+    if (!nb && !nc) {
+        // Three coherent neighbors describe a diagonal corner, not a vertical/horizontal edge.
+        if (fx + fy > 100 && Near<rgb555>(b, c) && Near<rgb555>(b, d) && Near<rgb555>(c, d))
+            return Blend<rgb555>(a, Average<rgb555>(b, c), (fx + fy - 100) / 2);
+        return a;
+    }
+    // Substitute the anchor for disconnected samples; unpack and round once, symmetrically in X/Y.
+    if (!nb) b = a;
+    if (!nc) c = a;
+    if (!nd) d = a;
+    const int wa = (100 - fx) * (100 - fy), wb = fx * (100 - fy), wc = (100 - fx) * fy, wd = fx * fy;
+    const auto channel = [&](int shift, int mask) {
+        return (((a >> shift) & mask) * wa + ((b >> shift) & mask) * wb +
+                ((c >> shift) & mask) * wc + ((d >> shift) & mask) * wd + 5000) / 10000;
+    };
+    constexpr int redShift = rgb555 ? 10 : 11;
+    return static_cast<uint16_t>((channel(redShift, 31) << redShift) |
+            (channel(5, rgb555 ? 31 : 63) << 5) | channel(0, 31));
+}
+
 // Native world pixels enlarged at non-integer ratios. Coordinates match the camera's inverse transform.
 // Adaptive mode softens small gradients only; high-contrast edges stay crisp.
 template<bool rgb555, class Pixel>
@@ -171,9 +198,7 @@ void ScaleFractional(const Pixel* src, int stride, uint16_t* dst, int pitch, int
                 const uint16_t b = static_cast<uint16_t>(src[sy * stride + nx]);
                 const uint16_t c = static_cast<uint16_t>(src[ny * stride + sx]);
                 const uint16_t d = static_cast<uint16_t>(src[ny * stride + nx]);
-                const uint16_t top = Near<rgb555>(a, b) ? Blend<rgb555>(a, b, fx) : a;
-                const uint16_t bottom = Near<rgb555>(c, d) ? Blend<rgb555>(c, d, fx) : c;
-                result = Near<rgb555>(top, bottom) ? Blend<rgb555>(top, bottom, fy) : top;
+                result = AdaptiveCell<rgb555>(a, b, c, d, fx, fy);
             }
             dst[y * pitch + x] = result;
         }

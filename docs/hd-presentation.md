@@ -97,3 +97,11 @@ pass; hard colour and light boundaries remain intact. No lights, shadows, textur
 changed. Disable both additions via `HdEffects=0` under [Display] or `OBL_HD_EFFECTS=0`.
 Scripted runs keep the legacy effects unless explicitly enabled. Verify daytime, night, sea effects disabled,
 coastlines, all zoom levels and the Quality preset on Windows.
+
+## Fractional scene reconstruction and authored sprite detail
+
+Adaptive fractional zoom reconstructs connected nearby colors symmetrically, rounding packed channels once.
+A coherent diagonal corner may be softened; isolated diagonals and checkerboard edges do not bleed into the anchor.
+Nearest and legacy modes remain unchanged. The offline authorized-art tool additionally supports `--filter detail`,
+which applies gentle color sharpening after bicubic enlargement only inside opaque frame regions, retaining alpha,
+frame boundaries, indexed palettes and auxiliary planes. No original assets are generated or distributed.

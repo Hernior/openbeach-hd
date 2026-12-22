@@ -104,6 +104,23 @@ class UpscaleSpritesTest(unittest.TestCase):
             self.assertTrue(partial)
             self.assertTrue(all(p[1] == 0 and p[2] == 0 for p in partial))
 
+    def test_detail_preserves_alpha_and_does_not_sharpen_transparent_edges(self):
+        image = Image.new("RGBA", (16, 8), (0, 0, 0, 0))
+        for y in range(8):
+            for x in range(1, 8):
+                image.putpixel((x, y), (60 if x < 4 else 190, 80, 100, 255))
+        image.save(self.root / "detail.png")
+        write_doc(self.root, "sign", [animation("idle", ["detail.png"], size=[8, 8])])
+        baseline = self.out.with_name("baseline")
+        self.assertEqual(run_tool(self.root, baseline, "sign", filter_name="bicubic").returncode, 0)
+        self.assertEqual(run_tool(self.root, self.out, "sign", filter_name="detail").returncode, 0)
+        with Image.open(baseline / "detail.png") as a, Image.open(self.out / "detail.png") as b:
+            self.assertEqual(a.getchannel("A").tobytes(), b.getchannel("A").tobytes())
+            pairs = [(a.getpixel((x, y)), b.getpixel((x, y))) for y in range(a.height) for x in range(a.width)]
+            self.assertTrue(all(p == q for p, q in pairs if p[3] < 255))
+            self.assertTrue(any(p != q for p, q in pairs if p[3] == 255))
+            self.assertEqual(b.crop((16, 0, 32, 16)).getbbox(), None)
+
     def test_indexed_palette_and_multiplane_pages_are_exact(self):
         palette = Image.new("RGB", (256, 2), (2, 4, 6))
         palette.save(self.root / "pal.png")

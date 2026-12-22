@@ -368,3 +368,15 @@ OBL_TEST_CASE("day-night: HD lighting eases subtle transitions but leaves hard e
     Present(Variant::Lightmap, f, out.data(), 8);
     OBL_CHECK_EQ(Out(out, 0, 0, 8), Out(legacy, 0, 0, 8));
 }
+
+OBL_TEST_CASE("zoom filter: fractional reconstruction is symmetric and rejects isolated diagonal colors")
+{
+    using namespace zoom_filter;
+    const uint16_t a = 0x4208, b = 0x4a08, c = 0x4209, d = 0x4a09;
+    OBL_CHECK(AdaptiveCell<false>(a, b, c, d, 20, 70) == AdaptiveCell<false>(a, c, b, d, 70, 20));
+    OBL_CHECK(AdaptiveCell<false>(0, 0, 0, 0xffff, 90, 90) == 0);
+    OBL_CHECK(AdaptiveCell<false>(0, 0xffff, 0xffff, 0, 90, 90) == 0);
+    OBL_CHECK(AdaptiveCell<false>(0, 0xffff, 0xffff, 0xffff, 90, 90) != 0);
+    OBL_CHECK(AdaptiveCell<true>(0, 0x7fff, 0x7fff, 0x7fff, 0, 0) == 0);
+    OBL_CHECK(AdaptiveCell<true>(0x1234, 0x1234, 0x1234, 0x1234, 99, 99) == 0x1234);
+}

@@ -102,3 +102,6 @@ use the underlying sprite. An invalid override produces a mod-load error.
 
 See `tests/mods/l0_presentation_hd/` for synthetic indexed and RGBA examples and
 [check-mods.md](check-mods.md) for the checker.
+
+Optional `--filter detail` uses bicubic enlargement followed by gentle sharpening of fully opaque RGBA interiors.
+Alpha and all indexed/mask planes remain unchanged relative to their existing resize path. Use only artwork you own or are licensed to modify.

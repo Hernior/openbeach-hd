@@ -16,7 +16,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageFilter
 
 MAX_PAGE_SIDE = 4096
 KEY = re.compile(r"[a-z0-9_]+")
@@ -26,6 +26,7 @@ FILTERS = {
     "bilinear": Image.Resampling.BILINEAR,
     "bicubic": Image.Resampling.BICUBIC,
     "lanczos": Image.Resampling.LANCZOS,
+    "detail": Image.Resampling.BICUBIC,
 }
 
 
@@ -86,7 +87,7 @@ def animation_pages(anim: dict) -> tuple[int, int, int, list[int]]:
 
 
 def resize_sheet(source: Path, destination: Path, mode: str, frame_size: tuple[int, int],
-                 columns: int, count: int, factor: int, color_filter: Image.Resampling) -> None:
+                 columns: int, count: int, factor: int, color_filter: Image.Resampling, detail: bool = False) -> None:
     width, height = frame_size
     rows = (count + columns - 1) // columns
     page_size = (width * columns, height * rows)
@@ -105,6 +106,14 @@ def resize_sheet(source: Path, destination: Path, mode: str, frame_size: tuple[i
             frame = sheet.crop((x, y, x + width, y + height))
             # Pillow resizes RGBA using premultiplied alpha for non-nearest filters.
             filtered = frame.resize(target_frame, color_filter if mode == "RGBA" else Image.Resampling.NEAREST)
+            if detail and mode == "RGBA":
+                # Sharpen color only inside fully opaque regions. Alpha and silhouette are unchanged.
+                alpha = filtered.getchannel("A")
+                interior = alpha.filter(ImageFilter.MinFilter(3)).point(lambda a: 255 if a == 255 else 0)
+                rgb = filtered.convert("RGB")
+                sharper = rgb.filter(ImageFilter.UnsharpMask(radius=1.0, percent=45, threshold=3))
+                filtered = Image.composite(sharper, rgb, interior).convert("RGBA")
+                filtered.putalpha(alpha)
             result.paste(filtered, (x * factor, y * factor))
         destination.parent.mkdir(parents=True, exist_ok=True)
         result.save(destination, format="PNG")
@@ -117,7 +126,7 @@ def claim_path(dest: Path, claimed: set[Path]) -> None:
 
 
 def upscale_sprite(source: Path, output: Path, key: str, factor: int,
-                   color_filter: Image.Resampling, claimed: set[Path]) -> None:
+                   color_filter: Image.Resampling, claimed: set[Path], detail: bool = False) -> None:
     if not KEY.fullmatch(key):
         raise SpriteError(f"invalid sprite key: {key!r}")
     manifest = read_path(source, Path(key + ".json"))
@@ -165,7 +174,7 @@ def upscale_sprite(source: Path, output: Path, key: str, factor: int,
             destination = output / relative
             claim_path(destination, claimed)
             resize_sheet(read_path(source, relative), destination, mode, (width, height),
-                         columns, count, factor, color_filter)
+                         columns, count, factor, color_filter, detail)
 
     target = output / (key + ".json")
     claim_path(target, claimed)
@@ -186,7 +195,7 @@ def upscale_batch(source: Path, output: Path, keys: list[str], factor: int, colo
         stage.mkdir()
         claimed: set[Path] = set()
         for key in keys:
-            upscale_sprite(source, stage, key, factor, FILTERS[color_filter], claimed)
+            upscale_sprite(source, stage, key, factor, FILTERS[color_filter], claimed, color_filter == 'detail')
         if output.exists():
             raise SpriteError("output appeared during conversion; refusing to overwrite")
         stage.rename(output)
