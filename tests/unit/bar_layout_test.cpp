@@ -303,3 +303,25 @@ OBL_TEST_CASE("hd_text.coverage_cache_is_bounded_and_preserves_fractional_sample
     }
     OBL_CHECK(CachedCoverage(mask, 100, 100) == nullptr);
 }
+
+OBL_TEST_CASE("hd_text.compact_glyph_contrast_keeps_endpoints_and_monotonic_coverage")
+{
+    using namespace obl::hd_text;
+    OBL_CHECK(LegibleCoverage(0, 12) == 0);
+    OBL_CHECK(LegibleCoverage(100, 12) == 100);
+    OBL_CHECK(LegibleCoverage(50, 18) == 60);
+    OBL_CHECK(LegibleCoverage(50, 32) == 50);
+    for (int i = 1; i <= 100; ++i) {
+        OBL_CHECK(LegibleCoverage(i, 24) >= LegibleCoverage(i - 1, 24));
+        OBL_CHECK(LegibleCoverage(i, 24) <= 100);
+    }
+}
+
+OBL_TEST_CASE("bar_layout.high_contrast_edges_limit_blending_without_changing_key")
+{
+    using namespace obl::zoom_filter;
+    constexpr uint16_t key = 0x07e0;
+    OBL_CHECK(SmoothKeyed(0, 0xffff, 70, key, false) == Blend<false>(0, 0xffff, 25));
+    OBL_CHECK(SmoothKeyed(0x4208, 0x4a08, 70, key, false) == Blend<false>(0x4208, 0x4a08, 70));
+    OBL_CHECK(SmoothKeyed(0, key, 70, key, false) == 0);
+}

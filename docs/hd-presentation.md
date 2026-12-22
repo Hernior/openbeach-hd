@@ -105,3 +105,9 @@ A coherent diagonal corner may be softened; isolated diagonals and checkerboard 
 Nearest and legacy modes remain unchanged. The offline authorized-art tool additionally supports `--filter detail`,
 which applies gentle color sharpening after bicubic enlargement only inside opaque frame regions, retaining alpha,
 frame boundaries, indexed palettes and auxiliary planes. No original assets are generated or distributed.
+
+## Compact UI contrast and fractional icon edges
+
+Compact outline text uses a modest coverage boost (at most ten percentage points) on opaque backgrounds, retaining
+full coverage, zero coverage and original glyph geometry. Fractional panel sampling uses the same exact transform as
+input; strong opaque icon/text boundaries mix at most 25% of a neighboring pixel. Color-key transparency and integral-scale icon sampling remain unchanged. Inspect compact HUD counters, tooltips, finance lists and icons at 125%, 175% and 250%.

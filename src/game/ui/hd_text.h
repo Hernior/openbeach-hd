@@ -120,6 +120,13 @@ inline const std::vector<uint8_t>* CachedCoverage(const Mask& mask, int width, i
     return &entry.alpha;
 }
 
+// Slightly increase partial coverage for compact UI text without altering the glyph bounds,
+// fully opaque strokes, transparent pixels, or the cached geometric coverage.
+inline constexpr int LegibleCoverage(int alpha, int height)
+{
+    return height <= 24 ? alpha + (alpha * (100 - alpha) + 125) / 250 : alpha;
+}
+
 inline void Paint(const Stamp& s, uint16_t* dst, int pitch, int screenWidth, int screenHeight, int left, int top, int width, int height,
         bool rgb555, bool keyed = false, uint16_t key = 0)
 {
@@ -133,8 +140,9 @@ inline void Paint(const Stamp& s, uint16_t* dst, int pitch, int screenWidth, int
             if (keyed && pixel == key) {
                 if (alpha >= 50) pixel = s.color;
             } else {
-                const uint16_t mixed = rgb555 ? zoom_filter::Blend<true>(pixel, s.color, alpha)
-                                              : zoom_filter::Blend<false>(pixel, s.color, alpha);
+                const int contrastAlpha = LegibleCoverage(alpha, height);
+                const uint16_t mixed = rgb555 ? zoom_filter::Blend<true>(pixel, s.color, contrastAlpha)
+                                              : zoom_filter::Blend<false>(pixel, s.color, contrastAlpha);
                 // A blended pixel must not accidentally become the transparent colour key.
                 pixel = keyed && mixed == key ? s.color : mixed;
             }

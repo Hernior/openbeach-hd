@@ -235,8 +235,9 @@ inline void ScalePanelPixels(const PanelGeometry& g, PanelRect layer, const uint
             const int sx = g.NativeX(x) - layer.left;
             uint16_t pixel = row[sx];
             if (smooth && g.percent % 100 != 0) {
-                const int fx = (x - g.ScreenX(g.NativeX(x))) * 100 / g.percent;
-                const int fy = (y - g.ScreenY(g.NativeY(y))) * 100 / g.percent;
+                // Recover the exact fractional position from the same floor transform used for hit testing.
+                const int fx = ((x - g.x) * 100 - (g.NativeX(x) - g.native.left) * g.percent) * 100 / g.percent;
+                const int fy = ((y - g.y) * 100 - (g.NativeY(y) - g.native.top) * g.percent) * 100 / g.percent;
                 const int nx = std::min(sx + 1, layer.Width() - 1);
                 const int ny = std::min(g.NativeY(y) - layer.top + 1, layer.Height() - 1);
                 const auto* next = src + ny * srcPitch;

@@ -210,6 +210,9 @@ void ScaleFractional(const Pixel* src, int stride, uint16_t* dst, int pitch, int
 inline uint16_t SmoothKeyed(uint16_t a, uint16_t b, int weight, uint16_t key, bool rgb555)
 {
     if (a == key || b == key || a == b || weight == 0) return a;
+    // Limit transition width at high-contrast text and icon edges, but keep gentle gradients smooth.
+    weight = std::clamp(weight, 0, 100);
+    if (!(rgb555 ? Near<true>(a, b) : Near<false>(a, b))) weight = std::min(weight, 25);
     const uint16_t result = rgb555 ? Blend<true>(a, b, weight) : Blend<false>(a, b, weight);
     return result == key ? a : result;
 }
