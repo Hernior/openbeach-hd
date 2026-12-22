@@ -62,16 +62,40 @@ inline void Restore(uint16_t* pixels, int pitch, const Stamp& s)
         std::copy_n(s.before.data() + y * s.width, s.width, pixels + (s.y + y) * pitch + s.x);
 }
 
-// The mask is rasterized at four times the native cell size, so even a 250% UI is sampled from a larger source.
+// Crop in native glyph coordinates before caching; this is also valid for a partially visible scrolling label.
+inline MaskPtr Crop(const MaskPtr& mask, int x, int y, int width, int height)
+{
+    if (!mask || x < 0 || y < 0 || width <= 0 || height <= 0 ||
+            x + width > mask->width / kOversample || y + height > mask->height / kOversample) return {};
+    if (x == 0 && y == 0 && width * kOversample == mask->width && height * kOversample == mask->height) return mask;
+    auto result = std::make_shared<Mask>();
+    result->width = width * kOversample;
+    result->height = height * kOversample;
+    result->alpha.resize(static_cast<size_t>(result->width) * result->height);
+    for (int row = 0; row < result->height; ++row)
+        std::copy_n(mask->alpha.data() + (y * kOversample + row) * mask->width + x * kOversample,
+                result->width, result->alpha.data() + row * result->width);
+    return result;
+}
+
+// Integrate exact fractional pixel areas instead of rounding each sample rectangle to whole mask pixels.
+// The result is symmetric at non-integer scales and preserves the brightness of narrow strokes.
 inline int Coverage(const Mask& mask, int x, int y, int width, int height)
 {
-    const int l = x * mask.width / width, t = y * mask.height / height;
-    const int r = std::min(mask.width, std::max(l + 1, (x + 1) * mask.width / width));
-    const int b = std::min(mask.height, std::max(t + 1, (y + 1) * mask.height / height));
-    int sum = 0;
-    for (int yy = t; yy < b; ++yy)
-        for (int xx = l; xx < r; ++xx) sum += mask.alpha[yy * mask.width + xx];
-    return (sum * 100 + (r - l) * (b - t) * 127) / ((r - l) * (b - t) * 255);
+    if (mask.width <= 0 || mask.height <= 0 || width <= 0 || height <= 0 ||
+            x < 0 || x >= width || y < 0 || y >= height) return 0;
+    const int l = x * mask.width, r = l + mask.width;
+    const int t = y * mask.height, b = t + mask.height;
+    int64_t sum = 0;
+    for (int yy = t / height; yy <= (b - 1) / height; ++yy) {
+        const int wy = std::min(b, (yy + 1) * height) - std::max(t, yy * height);
+        for (int xx = l / width; xx <= (r - 1) / width; ++xx) {
+            const int wx = std::min(r, (xx + 1) * width) - std::max(l, xx * width);
+            sum += static_cast<int64_t>(mask.alpha[yy * mask.width + xx]) * wx * wy;
+        }
+    }
+    const int64_t total = static_cast<int64_t>(mask.width) * mask.height * 255;
+    return static_cast<int>((sum * 100 + total / 2) / total);
 }
 
 inline void Paint(const Stamp& s, uint16_t* dst, int pitch, int screenWidth, int screenHeight, int left, int top, int width, int height,

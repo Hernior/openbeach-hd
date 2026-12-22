@@ -245,3 +245,23 @@ OBL_TEST_CASE("bar_layout.progress_panel_copies_last_column_and_row")
     OBL_CHECK(dest[bottom * width + g.x] == 19);
     OBL_CHECK(dest[bottom * width + right + 1] == 0);
 }
+
+OBL_TEST_CASE("hd_text.fractional_sampling_is_symmetric_and_crops_at_native_edges")
+{
+    using namespace obl::hd_text;
+    auto mask = std::make_shared<Mask>();
+    mask->width = 8;
+    mask->height = 4;
+    mask->alpha.resize(32);
+    for (int y = 0; y < 4; ++y)
+        for (int x = 2; x <= 5; ++x) mask->alpha[y * 8 + x] = 255;
+    OBL_CHECK(Coverage(*mask, 0, 0, 3, 2) == 25);
+    OBL_CHECK(Coverage(*mask, 1, 0, 3, 2) == 100);
+    OBL_CHECK(Coverage(*mask, 2, 0, 3, 2) == 25);
+    const auto cropped = Crop(mask, 1, 0, 1, 1);
+    OBL_REQUIRE(cropped != nullptr);
+    OBL_CHECK(cropped->width == 4 && cropped->height == 4);
+    OBL_CHECK(Coverage(*cropped, 0, 0, 1, 1) == 50);
+    OBL_CHECK(Crop(mask, 0, 0, 2, 1) == mask);
+    OBL_CHECK(!Crop(mask, 2, 0, 1, 1));
+}

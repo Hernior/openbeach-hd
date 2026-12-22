@@ -1,6 +1,6 @@
 # HD presentation options
 
-The runtime uses the installed Windows Segoe UI outline font for eligible bitmap UI glyphs by default. The original font metrics, localized code-page mapping, widget layout and hit testing are unchanged. Cached panel and HUD glyphs are replayed at presentation size when their original background can be recovered safely. Clipped/outlined glyphs and unavailable outline fonts retain the native path. No game art or font files are distributed.
+The runtime uses the installed Windows Segoe UI outline font for eligible bitmap UI glyphs by default. The original font metrics, localized code-page mapping, widget layout and hit testing are unchanged. Cached panel and HUD glyphs are replayed at presentation size when their original background can be recovered safely. Partially clipped glyphs use the same outline mask cropped to native bounds; fractional scales integrate exact pixel areas. Outlined world labels and unavailable outline fonts retain the native path. No game art or font files are distributed.
 
 Set `HdFonts=0` in the existing `[Display]` section of the engine INI file to opt out. `OBL_HD_FONTS=0` also disables this rendering path; `OBL_HD_FONTS=1` enables it in scripted tests explicitly. Scripts otherwise keep the native presentation path for reproducibility.
 

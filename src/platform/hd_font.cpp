@@ -42,15 +42,19 @@ MaskPtr Build(unsigned codepoint, int width, int height, bool bold)
             mask->alpha.resize(static_cast<size_t>(w) * h);
             const int pitch = (static_cast<int>(glyph.gmBlackBoxX) + 3) & ~3;
             const int top = metrics.tmAscent - glyph.gmptGlyphOrigin.y;
-            const int sourceWidth = std::max<int>(glyph.gmCellIncX, glyph.gmptGlyphOrigin.x + static_cast<int>(glyph.gmBlackBoxX));
+            const int sourceLeft = std::min<int>(0, glyph.gmptGlyphOrigin.x);
+            const int sourceWidth = std::max<int>(glyph.gmCellIncX, glyph.gmptGlyphOrigin.x + static_cast<int>(glyph.gmBlackBoxX)) -
+                    sourceLeft;
             const int sourceHeight = std::max<int>(1, metrics.tmHeight);
             for (int y = 0; y < h; ++y) {
                 const int sy = y * sourceHeight / h - top;
                 if (sy < 0 || sy >= static_cast<int>(glyph.gmBlackBoxY)) continue;
                 for (int x = 0; x < w; ++x) {
-                    const int sx = x * sourceWidth / w - glyph.gmptGlyphOrigin.x;
+                    const int sx = x * sourceWidth / w + sourceLeft - glyph.gmptGlyphOrigin.x;
                     if (sx < 0 || sx >= static_cast<int>(glyph.gmBlackBoxX)) continue;
-                    mask->alpha[y * w + x] = static_cast<uint8_t>(std::min(64, static_cast<int>(coverage[sy * pitch + sx])) * 255 / 64);
+                    const size_t index = static_cast<size_t>(sy) * pitch + sx;
+                    if (index < coverage.size())
+                        mask->alpha[y * w + x] = static_cast<uint8_t>(std::min(64, static_cast<int>(coverage[index])) * 255 / 64);
                 }
             }
             result = std::move(mask);

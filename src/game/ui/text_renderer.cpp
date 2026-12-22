@@ -37,8 +37,13 @@ void DrawTextLine(TextRenderer* r, int x, int y, const Char16* text)
     const auto& font = *r->m_font;
     const auto& atlas = *font.m_image;
     if (r->m_align == 1 || r->m_align == 2) {
-        const uint32_t extra = static_cast<uint32_t>(r->m_width) - text_renderer::Measure(font, text);
-        x += static_cast<int32_t>(r->m_align == 2 ? extra >> 1 : extra);
+        if (config::Get().hdFonts) {
+            const int64_t extra = static_cast<int64_t>(r->m_width) - text_renderer::Measure(font, text);
+            x += static_cast<int32_t>(r->m_align == 2 ? extra / 2 : extra);
+        } else {
+            const uint32_t extra = static_cast<uint32_t>(r->m_width) - text_renderer::Measure(font, text);
+            x += static_cast<int32_t>(r->m_align == 2 ? extra >> 1 : extra);
+        }
     }
     const int left = renderer->m_view[0], top = renderer->m_view[1];
     const int right = left + renderer->m_view[2], bottom = top + renderer->m_view[3];
@@ -75,17 +80,18 @@ void DrawTextLine(TextRenderer* r, int x, int y, const Char16* text)
             if (direct) drawn = surface_clip::Clip(drawn.source, dx, dy, extent);
             if (!drawn.IsEmpty()) {
                 bool alternative = false;
-                // Outlined world labels, clipped glyphs and absent fonts retain the original bitmap path.
-                if (direct && !r->m_outlined && config::Get().hdFonts && *text > u' ' && *text <= 255 &&
-                        drawn.source.left == glyph.left && drawn.source.top == glyph.top &&
-                        drawn.source.right == glyph.right && drawn.source.bottom == glyph.bottom) {
+                // Outlined world labels and unavailable outline fonts retain the original bitmap path.
+                if (direct && !r->m_outlined && config::Get().hdFonts && *text > u' ' && *text <= 255) {
                     hd_text::Stamp stamp;
                     stamp.x = drawn.x;
                     stamp.y = drawn.y;
-                    stamp.width = glyph.right - glyph.left;
-                    stamp.height = glyph.bottom - glyph.top;
+                    stamp.width = drawn.source.right - drawn.source.left;
+                    stamp.height = drawn.source.bottom - drawn.source.top;
                     stamp.color = Color(r);
-                    stamp.mask = hd_text::Rasterize(code_pages::CodePoint(PolishBitmapFont(&font), *text), stamp.width, stamp.height, font.m_bold != 0);
+                    const auto mask = hd_text::Rasterize(code_pages::CodePoint(PolishBitmapFont(&font), *text),
+                            glyph.right - glyph.left, glyph.bottom - glyph.top, font.m_bold != 0);
+                    stamp.mask = hd_text::Crop(mask, drawn.source.left - glyph.left, drawn.source.top - glyph.top,
+                            stamp.width, stamp.height);
                     auto* surface = ui::SurfaceAt(*renderer, renderer->m_activeSurface);
                     if (stamp.mask && hd_text::Fits(stamp, extent.width, extent.height)) {
                         auto* pixels = static_cast<uint16_t*>(dest);
