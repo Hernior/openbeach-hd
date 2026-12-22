@@ -3,6 +3,7 @@
 #include "core/zoom_filter.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <utility>
 #include <cstdint>
@@ -127,6 +128,13 @@ inline constexpr int LegibleCoverage(int alpha, int height)
     return height <= 24 ? alpha + (alpha * (100 - alpha) + 125) / 250 : alpha;
 }
 
+// Compact glyphs share the same contrast curve, regardless of color or background.
+inline constexpr auto kCompactCoverage = [] {
+    std::array<uint8_t, 101> values{};
+    for (int i = 0; i <= 100; ++i) values[i] = static_cast<uint8_t>(LegibleCoverage(i, 24));
+    return values;
+}();
+
 inline void Paint(const Stamp& s, uint16_t* dst, int pitch, int screenWidth, int screenHeight, int left, int top, int width, int height,
         bool rgb555, bool keyed = false, uint16_t key = 0)
 {
@@ -140,7 +148,7 @@ inline void Paint(const Stamp& s, uint16_t* dst, int pitch, int screenWidth, int
             if (keyed && pixel == key) {
                 if (alpha >= 50) pixel = s.color;
             } else {
-                const int contrastAlpha = LegibleCoverage(alpha, height);
+                const int contrastAlpha = height <= 24 ? kCompactCoverage[alpha] : alpha;
                 const uint16_t mixed = rgb555 ? zoom_filter::Blend<true>(pixel, s.color, contrastAlpha)
                                               : zoom_filter::Blend<false>(pixel, s.color, contrastAlpha);
                 // A blended pixel must not accidentally become the transparent colour key.

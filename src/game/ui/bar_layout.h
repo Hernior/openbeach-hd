@@ -3,6 +3,8 @@
 #include "core/zoom_filter.h"
 
 #include <algorithm>
+#include <array>
+#include <vector>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -229,6 +231,39 @@ inline void ScalePanelPixels(const PanelGeometry& g, PanelRect layer, const uint
     const int right = std::clamp(g.ScreenX(layer.right), 0, screenWidth);
     const int top = std::clamp(g.ScreenY(layer.top), 0, screenHeight);
     const int bottom = std::clamp(g.ScreenY(layer.bottom), 0, screenHeight);
+    if (right <= left || bottom <= top) return;
+
+    // Cache the keyed layer, never the background or the destination surface.
+    struct PanelCache {
+        std::array<int, 11> layout{};
+        std::vector<uint16_t> source, scaled;
+    };
+    thread_local PanelCache cache;
+    const int w = right - left, h = bottom - top;
+    constexpr int limit = 1024 * 1024;
+    const bool reuse = smooth && g.percent % 100 != 0 && layer.Height() > 0 && layer.Width() > 0 &&
+            layer.Width() <= limit / layer.Height() && w <= limit / h && srcPitch >= layer.Width();
+    if (reuse) {
+        const std::array<int, 11> layout{w, h, layer.Width(), layer.Height(), g.percent, left - g.x, top - g.y,
+                g.native.left - layer.left, g.native.top - layer.top, key, rgb555};
+        bool hit = cache.layout == layout;
+        for (int y = 0; hit && y < layer.Height(); ++y)
+            hit = std::equal(src + y * srcPitch, src + y * srcPitch + layer.Width(), cache.source.data() + y * layer.Width());
+        if (hit) {
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) {
+                    const auto pixel = cache.scaled[y * w + x];
+                    if (pixel != key) dst[(top + y) * dstPitch + left + x] = pixel;
+                }
+            return;
+        }
+        cache.layout = {};
+        cache.source.resize(layer.Width() * layer.Height());
+        cache.scaled.resize(w * h);
+        for (int y = 0; y < layer.Height(); ++y)
+            std::copy_n(src + y * srcPitch, layer.Width(), cache.source.data() + y * layer.Width());
+        cache.layout = layout;
+    }
     for (int y = top; y < bottom; ++y) {
         const uint16_t* row = src + (g.NativeY(y) - layer.top) * srcPitch;
         for (int x = left; x < right; ++x) {
@@ -245,6 +280,7 @@ inline void ScalePanelPixels(const PanelGeometry& g, PanelRect layer, const uint
                 const uint16_t bottomPixel = zoom_filter::SmoothKeyed(next[sx], next[nx], std::max(0, fx - 25), key, rgb555);
                 pixel = zoom_filter::SmoothKeyed(pixel, bottomPixel, std::max(0, fy - 25), key, rgb555);
             }
+            if (reuse) cache.scaled[(y - top) * w + x - left] = pixel;
             if (pixel != key) dst[y * dstPitch + x] = pixel;
         }
     }

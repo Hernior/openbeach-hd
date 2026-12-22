@@ -325,3 +325,18 @@ OBL_TEST_CASE("bar_layout.high_contrast_edges_limit_blending_without_changing_ke
     OBL_CHECK(SmoothKeyed(0x4208, 0x4a08, 70, key, false) == Blend<false>(0x4208, 0x4a08, 70));
     OBL_CHECK(SmoothKeyed(0, key, 70, key, false) == 0);
 }
+
+OBL_TEST_CASE("bar_layout.static_panel_keeps_live_background_and_refreshes_text")
+{
+    const bar::PanelGeometry g{{0, 0, 2, 2}, 0, 0, 150};
+    uint16_t src[]{99, 3, 0, 4, 5, 0}, dst[9]{};
+    auto paint = [&] { bar::ScalePanelPixels(g, g.native, src, 3, dst, 3, 3, 3, 99, true); };
+    paint();
+    dst[0] = 42;
+    dst[8] = 0;
+    paint();
+    OBL_CHECK(dst[0] == 42 && dst[8] == 5);
+    src[4] = 73;
+    paint();
+    OBL_CHECK(dst[8] == 73);
+}
