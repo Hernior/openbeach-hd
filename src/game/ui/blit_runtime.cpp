@@ -131,7 +131,7 @@ struct DriverDigest {
     {
         for (const auto value : values) hash = (hash ^ static_cast<uint32_t>(value)) * 16777619u;
     }
-    template<class... Buffers> void Count(test::CallCounter& report, const char* detail, const Buffers&... buffers)
+    template<class... Buffers> void Count(test::CallCounter& report, const char* /*detail*/, const Buffers&... buffers)
     {
         (Add(buffers), ...);
         report.Count();
@@ -557,7 +557,7 @@ uint16_t WriteQuarterMask()
 }
 
 void WriteActorSelect(uint32_t* dst, const uint8_t* rle, const uint16_t* palette, int pitch, int x, int y, int w, int h, int l, int t,
-        int r, int b, uint32_t z, int slant, char lit, char unused, char keyline)
+        int r, int b, uint32_t z, int slant, char lit, char /*unused*/, char keyline)
 {
     g_callsActor.Count();
     const bool zoom = game::GetRenderer()->m_zoomLevel == 2;
@@ -604,7 +604,7 @@ void WriteType2(
 }
 
 #define OBL_BYTE_WRITER(Name, Calls, Operation)                                                                                            \
-    void Name(uint8_t* dst, const uint8_t* src, uint32_t unused, int pitch, int x, int y, int w, int h, int l, int t, int r, int b)        \
+    void Name(uint8_t* dst, const uint8_t* src, uint32_t /*unused*/, int pitch, int x, int y, int w, int h, int l, int t, int r, int b)    \
     {                                                                                                                                      \
         Calls.Count();                                                                                                                     \
         const blit::RleRect rect{pitch, x, y, w, h, l, t, r, b};                                                                           \

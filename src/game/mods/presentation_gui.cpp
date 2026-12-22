@@ -465,7 +465,7 @@ std::optional<ScreenPoint> QueryScreenToTile(int x, int y)
 std::optional<WorldPointView> QueryTileToWorld(int x, int y)
 {
     const map::Grid* grid = game::GetGrid();
-    if (!grid || x < 0 || y < 0 || x >= grid->m_width || y >= grid->m_height) return std::nullopt;
+    if (!grid || x < 0 || y < 0 || static_cast<uint32_t>(x) >= grid->m_width || static_cast<uint32_t>(y) >= grid->m_height) return std::nullopt;
     const grid_math::WorldPoint point = grid->TileToWorldPoint(static_cast<uint32_t>(x), static_cast<uint32_t>(y), 1);
     return WorldPointView{point.x, point.y, point.z};
 }

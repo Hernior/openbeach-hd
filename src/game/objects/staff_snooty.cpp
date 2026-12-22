@@ -64,7 +64,7 @@ uint8_t RunReceive(SnootyStaff* employee, Message* message)
     return snooty::ReceiveMessage(*employee, *message, env);
 }
 
-char RunEnterState(SnootyStaff* employee, uint32_t state)
+char RunEnterState(SnootyStaff* /*employee*/, uint32_t state)
 {
     g_counter.Count();
     return snooty::OnEnterState(state);

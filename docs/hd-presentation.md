@@ -111,3 +111,9 @@ frame boundaries, indexed palettes and auxiliary planes. No original assets are 
 Compact outline text uses a modest coverage boost (at most ten percentage points) on opaque backgrounds, retaining
 full coverage, zero coverage and original glyph geometry. Fractional panel sampling uses the same exact transform as
 input; strong opaque icon/text boundaries mix at most 25% of a neighboring pixel. Color-key transparency and integral-scale icon sampling remain unchanged. Inspect compact HUD counters, tooltips, finance lists and icons at 125%, 175% and 250%.
+
+## Compiler diagnostic cleanup
+
+Address selected MSVC warnings from the previous Windows build: intentionally unused parameters, shadowed locals,
+explicit conversions at existing 32-bit count and float interfaces, and signed/unsigned comparisons. Do not suppress
+warning classes globally. The next Windows build remains the authoritative check for remaining diagnostics.

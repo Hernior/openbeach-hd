@@ -164,7 +164,7 @@ OBL_TEST_CASE("Vehicle turn step: clock boundary, direction wrapping, continuati
                             OBL_CHECK_EQ(env.time, start + elapsed);
                             if (turns > 0) {
                                 OBL_CHECK(env.calls == std::vector<std::string>({"direction", "turn"}));
-                                OBL_CHECK_EQ(vehicle.m_numTurns, turns - 1);
+                                OBL_CHECK_EQ(vehicle.m_numTurns, static_cast<decltype(vehicle.m_numTurns)>(turns - 1));
                                 OBL_CHECK_EQ(vehicle.m_turnAnimStartTime, start + elapsed);
                                 OBL_CHECK(vehicle.m_turnAnim == 1);
                             } else {

@@ -80,7 +80,7 @@ void* PoolAllocate(size_t bytes)
 {
     return ::operator new(bytes);
 }
-void PoolFree(void* block, size_t bytes)
+void PoolFree(void* block, size_t /*bytes*/)
 {
     ::operator delete(block);
 }
@@ -752,18 +752,18 @@ void DriveClickCheck(int arg)
                 expect(tree->m_mode == 9 && staff->m_overMap == 1, "over the map");
             }
         } else if (mode == 4 && variant == 0) { // the button is down on bare ground: armed, then dragging
-            const auto* mode = static_cast<const ui::GuiModeDefault*>(tree->m_modeObject.get());
+            const auto* defaultMode = static_cast<const ui::GuiModeDefault*>(tree->m_modeObject.get());
             expect(tree->m_mode == 4, "mode");
-            expect(mode->m_pressed == 1, "pressed");
-            expect(mode->m_dragging == 1, "dragging");
-            expect(SameFloats(mode->m_pressWorld, plan.world), "press point");
+            expect(defaultMode->m_pressed == 1, "pressed");
+            expect(defaultMode->m_dragging == 1, "dragging");
+            expect(SameFloats(defaultMode->m_pressWorld, plan.world), "press point");
             expect(view->m_radarMouseArmed == 0, "bar flag during the drag");
         } else if (mode == 4 && variant == 1) { // released elsewhere: the rectangle ends there
-            const auto* mode = static_cast<const ui::GuiModeDefault*>(tree->m_modeObject.get());
+            const auto* defaultMode = static_cast<const ui::GuiModeDefault*>(tree->m_modeObject.get());
             expect(tree->m_mode == 4, "mode");
-            expect(mode->m_pressed == 0 && mode->m_dragging == 0, "drag ended");
-            expect(SameFloats(mode->m_releaseWorld, plan.world), "release point");
-            expect(SameFloats(mode->m_pressWorld, g_pressWorld), "press point kept");
+            expect(defaultMode->m_pressed == 0 && defaultMode->m_dragging == 0, "drag ended");
+            expect(SameFloats(defaultMode->m_releaseWorld, plan.world), "release point");
+            expect(SameFloats(defaultMode->m_pressWorld, g_pressWorld), "press point kept");
             expect(view->m_radarMouseArmed == 1, "bar flag after the release");
         } else if (mode == 4 && variant == 2) {
             expect(view->m_selection == -1, "followed object dropped");
@@ -1071,7 +1071,7 @@ bool TrySelectStaff(bool preferSelected, int* screenPoint, int occludingBuilding
     return picked || VisitNeighbours(tile, tryStaff);
 }
 
-bool RunSelectUnderCursor(ui::GuiModeDefault* mode)
+bool RunSelectUnderCursor(ui::GuiModeDefault* /*mode*/)
 {
     int cursor[2];
     CursorGetPos(game::GetCursor(), cursor);
@@ -1261,7 +1261,7 @@ void GuiModeCamera::DrawScreen()
     gui::g_counter.Count();
 }
 
-bool GuiModeCommon::OnMouse(int x, int y, int left, int right)
+bool GuiModeCommon::OnMouse(int /*x*/, int /*y*/, int /*left*/, int /*right*/)
 {
     gui::g_mouseCounter.Count();
     return false;
@@ -1298,13 +1298,13 @@ void GuiModeDefault::SelectGuestsInRectangle()
     gui::RunSelectGuestsInRectangle(this);
 }
 
-bool GuiModeCamera::OnMouse(int x, int y, int left, int right)
+bool GuiModeCamera::OnMouse(int /*x*/, int /*y*/, int /*left*/, int /*right*/)
 {
     gui::g_mouseCounter.Count();
     return gui::OnMouseCamera(this);
 }
 
-bool GuiModeDozer::OnMouse(int x, int y, int left, int right)
+bool GuiModeDozer::OnMouse(int x, int y, int left, int /*right*/)
 {
     gui::g_mouseCounter.Count();
     return gui::OnMouseDozer(this, x, y, left);
@@ -1316,7 +1316,7 @@ bool GuiModeDefault::OnMouse(int x, int y, int left, int right)
     return gui::OnMouseDefault(this, x, y, left, right);
 }
 
-bool GuiModeSendStaff::OnMouse(int x, int y, int left, int right)
+bool GuiModeSendStaff::OnMouse(int x, int y, int left, int /*right*/)
 {
     gui::g_mouseCounter.Count();
     return gui::OnMouseSendStaff(this, x, y, left);

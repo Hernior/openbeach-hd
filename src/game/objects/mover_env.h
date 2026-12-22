@@ -43,7 +43,7 @@ struct MoverEnv {
     void SendDelayed(object::Mover& object, const messages::Message& message, float delay) { object.SendDelayed(message, delay); }
     void ReleaseCursor(path::RouteCursor* cursor) { path::ReleaseCursor(cursor); }
     int Rand() { return game::Rand(); }
-    float TerrainHeight(int32_t x, int32_t y) { return ui::GetMapView()->GetTerrainHeightF(x, y); }
+    float TerrainHeight(int32_t x, int32_t y) { return static_cast<float>(ui::GetMapView()->GetTerrainHeightF(x, y)); }
     // A missing object (a stale id) reads as "stopped" / the origin.
     bool ObjectMoving(int32_t id)
     {

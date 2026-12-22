@@ -969,7 +969,7 @@ map::Grid* GridInstance()
     return game::GetGrid();
 }
 
-unsigned TileFlags(float x, float y, float z)
+unsigned TileFlags(float x, float y, float /*z*/)
 {
     const grid_math::TileXY tile = GridInstance()->WorldPointToTile(x, y);
     return GridInstance()->Cell(tile.x, tile.y).m_flags;
@@ -1293,7 +1293,7 @@ void ForceWalkRoutes(object::Guest* guest, Building* building)
         g_post.guest = nullptr;
     };
     for (int i = 0; i < 3; ++i) Forced(guest, walk);
-    for (uint8_t activity : {0, 1})
+    for (uint8_t activity : {uint8_t{0}, uint8_t{1}})
         Forced(guest, [&] {
             guest->m_state = 0x3a;
             std::strcpy(guest->m_WalkAnimation, "D_WALK_DESPERATE");
@@ -1882,7 +1882,7 @@ void ForceVandal(object::Guest* guest)
         int fills[2] = {Def(object)->m_Capacity, 0};
         for (int direction = 0; direction < 8; ++direction)
             for (int fill : fills)
-                for (uint8_t claim : {0, 1}) {
+                for (uint8_t claim : {uint8_t{0}, uint8_t{1}}) {
                     sprite->m_direction = direction;
                     object->m_NumItems = fill;
                     object->m_vandalised = claim;
@@ -1898,7 +1898,7 @@ void ForceVandal(object::Guest* guest)
         object->m_vandalised = savedClaim;
         // VandaliseBin for this object: every ActionState, before and after the claim
         for (int state = 0; state <= 7; ++state)
-            for (uint8_t claim : {0, 1}) {
+            for (uint8_t claim : {uint8_t{0}, uint8_t{1}}) {
                 object->m_vandalised = claim;
                 Forced(guest, [&] {
                     guest->m_ActivityPerson = object->m_id;

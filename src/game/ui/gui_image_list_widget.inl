@@ -9,7 +9,7 @@ void ImgDialogs(void* manager, uint32_t flag)
 }
 void ImgSound(audio::Sound* sound, const char* key, int channel, float delay)
 {
-    sound->Play(key, channel, delay);
+    sound->Play(key, static_cast<uint8_t>(channel), delay);
 }
 void ImgPopulateBuildingsCall(ImageList* list, int category, const char* sprite, const char* locked)
 {

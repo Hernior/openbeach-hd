@@ -56,10 +56,12 @@ int main(int argc, char** argv)
     using namespace obl::unit;
 #ifdef _WIN32
     // A failed debug assertion (CRT/STL) goes to stderr and ends the run instead of opening a dialog on the user's desktop.
+#ifdef _DEBUG
     for (int type : {_CRT_WARN, _CRT_ERROR, _CRT_ASSERT}) {
         _CrtSetReportMode(type, _CRTDBG_MODE_FILE);
         _CrtSetReportFile(type, _CRTDBG_FILE_STDERR);
     }
+#endif
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
     _set_invalid_parameter_handler(&InvalidParameter);
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);

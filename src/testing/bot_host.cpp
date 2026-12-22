@@ -257,7 +257,7 @@ void SampleIfNewHour(uint32_t tick, SampleClock& last)
             for (int k = 0; k < 7; ++k) sum[k] += guest->m_opinion[k];
             for (int k = 0; k < 14; ++k) tol[k] += guest->m_Tolerance[k];
         }
-        const double n = objects->m_guests.size();
+        const double n = static_cast<double>(objects->m_guests.size());
         int finished = 0, building = 0;
         for (uint32_t i = 0; i < objects->m_buildings.size(); ++i) {
             const auto* entry = static_cast<const object::Building*>(objects->m_buildings[i]);

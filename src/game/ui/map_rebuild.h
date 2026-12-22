@@ -19,7 +19,7 @@ inline int32_t QueueSize(const ui::MapView& view)
     return static_cast<int32_t>(view.m_burnQueue.size());
 }
 
-template<class Env> void QueueBlockRebuild(Env& env, ui::MapView& view, int blockX, int blockY, int width, int height)
+template<class Env> void QueueBlockRebuild(Env& /*env*/, ui::MapView& view, int blockX, int blockY, int width, int height)
 {
     const auto clip = [](int64_t value, int32_t limit) { return static_cast<int>(value < 0 ? 0 : value > limit ? limit : value); };
     const int beginY = clip(blockY, view.m_blocksPerColumn);

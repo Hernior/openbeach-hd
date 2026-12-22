@@ -147,7 +147,7 @@ public:
     int ObjectState(const object::Base* object) { return object->m_state; }
     void SetActionState(object::Base* guest, int32_t value) { static_cast<Guest*>(guest)->m_ActionState = value; }
     void Post(messages::Message& message) { messages::message_facade::Post(GetMessageHandler(), &message); }
-    uint32_t BuildingCount() { return m_objects->m_buildings.size(); }
+    uint32_t BuildingCount() { return static_cast<uint32_t>(m_objects->m_buildings.size()); }
     object::Base* Building(uint32_t i) { return m_objects->m_buildings[i]; }
     uint32_t GridWidth(uint32_t i) { return static_cast<uint32_t>(Definition(i).m_GridWidth); }
     uint32_t GridHeight(uint32_t i) { return static_cast<uint32_t>(Definition(i).m_GridHeight); }
@@ -164,7 +164,7 @@ public:
         return {static_cast<int32_t>(next.x), static_cast<int32_t>(next.y)};
     }
     void DamageBuilding(object::Base* building) { object::BuildingApplyLightningDamage(static_cast<object::Building*>(building)); }
-    uint32_t OtherCount() { return m_objects->m_others.size(); }
+    uint32_t OtherCount() { return static_cast<uint32_t>(m_objects->m_others.size()); }
     object::Base* Other(uint32_t i) { return m_objects->m_others[i]; }
     bool Repairable(const object::Base* scenery) { return static_cast<const object::Scenery*>(scenery)->m_definition->m_repair != 0; }
     void Vandalise(object::Base* scenery) { static_cast<object::Scenery*>(scenery)->Vandalise(); }
@@ -435,7 +435,7 @@ class TargetEnv {
 public:
     using Message = messages::Message;
     TargetEnv() : m_objects(game::GetObjectManager()) {}
-    uint32_t BuildingCount() { return m_objects->m_buildings.size(); }
+    uint32_t BuildingCount() { return static_cast<uint32_t>(m_objects->m_buildings.size()); }
     bool KeyEquals(uint32_t i, const char* key)
     {
         const auto* building = static_cast<const object::Building*>(m_objects->m_buildings[i]);

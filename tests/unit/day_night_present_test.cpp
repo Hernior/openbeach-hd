@@ -28,10 +28,10 @@ struct Tones {
         for (int level = 0; level < kLevels; ++level) {
             uint16_t* t = words.data() + level * kToneTableWords;
             for (int i = 0; i < 32; ++i) {
-                t[i] = level == 0 ? i << redShift : level == 1 ? 0 : 31 << redShift;
-                t[(rgb555 ? 0x40 : 0x60) + i] = level == 0 ? i : level == 1 ? 0 : 31;
+                t[i] = static_cast<uint16_t>(level == 0 ? i << redShift : level == 1 ? 0 : 31 << redShift);
+                t[(rgb555 ? 0x40 : 0x60) + i] = static_cast<uint16_t>(level == 0 ? i : level == 1 ? 0 : 31);
             }
-            for (int i = 0; i < (1 << greenBits); ++i) t[0x20 + i] = level == 0 ? i << 5 : level == 1 ? 0 : ((1 << greenBits) - 1) << 5;
+            for (int i = 0; i < (1 << greenBits); ++i) t[0x20 + i] = static_cast<uint16_t>(level == 0 ? i << 5 : level == 1 ? 0 : ((1 << greenBits) - 1) << 5);
         }
     }
 };

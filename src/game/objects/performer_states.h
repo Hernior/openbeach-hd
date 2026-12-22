@@ -86,11 +86,11 @@ inline messages::Message NextState(const object::Base& performer, uint32_t type)
 
 // ---- Initialize / Release (the performer's constructor after Mover's, its destructor before Mover's) ----------------------------------------------------------------------------------------------------------------
 
-template<class Env> void Initialize(object::Aerobic& performer, Env& env)
+template<class Env> void Initialize(object::Aerobic& performer, Env& /*env*/)
 {
     performer.m_finish = 0;
 }
-template<class Env> void Initialize(object::Cabaret& performer, Env& env)
+template<class Env> void Initialize(object::Cabaret& performer, Env& /*env*/)
 {
     performer.m_finish = 0;
     performer.m_maxVel = 60.0f;
@@ -115,13 +115,13 @@ template<class Env> void Initialize(object::WeightLifter& performer, Env& env)
     performer.m_attachedSprite = nullptr;
     performer.m_finished = 0;
 }
-template<class Env> void Initialize(object::WetTShirt& performer, Env& env)
+template<class Env> void Initialize(object::WetTShirt& performer, Env& /*env*/)
 {
     performer.m_finished = 0;
 }
 
 namespace detail {
-template<class Env> void ReleaseOwn(object::Mover& performer, Kind kind, Env& env)
+template<class Env> void ReleaseOwn(object::Mover& performer, Kind /*kind*/, Env& env)
 {
     env.ReleaseSprite(Sprite(performer));
     performer.m_sprite = nullptr;

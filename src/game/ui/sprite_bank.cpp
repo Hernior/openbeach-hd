@@ -176,7 +176,7 @@ Instance* Create(Bank* b, const char* name)
     return result;
 }
 
-void Release(Bank* b, Instance* i)
+void Release(Bank* /*b*/, Instance* i)
 {
     ReleaseInstance(i);
 }

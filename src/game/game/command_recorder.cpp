@@ -310,13 +310,13 @@ std::optional<Recording> ReadReplay(std::string_view text, std::string* error)
             if (word.size() < 2 || word.front() != '@' || !ParseU32(word.substr(1), tick)) return fail("expected '@<tick> ...' or 'end'");
             const auto [kind, args] = SplitWord(rest);
             if (kind == "hash") {
-                const auto [total, rest] = SplitWord(args);
+                const auto [total, sectionArgs] = SplitWord(args);
                 uint64_t hash = 0;
                 if (!ParseHash(total, hash)) return fail("expected '@<tick> hash <16 hex digits> [<section>=<digest> ...]'");
                 std::optional<SectionDigests> sections;
-                if (!rest.empty()) {
+                if (!sectionArgs.empty()) {
                     std::string why;
-                    sections = ParseSectionDigests(rest, &why);
+                    sections = ParseSectionDigests(sectionArgs, &why);
                     if (!sections) return fail(why);
                 }
                 if (!recorder->AddCheckpoint(tick, hash, std::move(sections)))

@@ -29,12 +29,12 @@ void Contract(Sound* sound)
 {
     auto check = [](bool ok, const char* label) { OBL_LOG("autotest: %s spatial-contract %s", ok ? "PASS" : "FAILED", label); };
     auto stop = [](Sound* s, auto... args) { return s->StopAllSamples(args...); };
-    auto play = [](Sound* s, auto... args) { return s->Play3DSample(args...); };
+    auto play = [](Sound* s, const char* name, int volume, const float* xyz, auto flags, int owner) { return s->Play3DSample(name, volume, xyz, static_cast<uint8_t>(flags), owner); };
     auto owner = [](Sound* s, auto... args) { return s->CountOwnerSamples(args...); };
     auto listener = [](Sound* s, auto... args) { return s->SetListenerPosition(args...); };
     auto volume = [](Sound* s, auto... args) { return s->SetChannelVolume(args...); };
     auto tick = [](Sound* s, auto... args) { return s->Update(args...); };
-    auto fade = [](Sound* s, auto... args) { return s->FadeChannelOut(args...); };
+    auto fade = [](Sound* s, int i, auto seconds) { return s->FadeChannelOut(i, static_cast<float>(seconds)); };
     float xyz[3] = {100, 0, 0};
     sound->Mute();
     stop(sound);

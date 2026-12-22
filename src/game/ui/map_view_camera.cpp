@@ -93,7 +93,7 @@ void MapView::SetCameraPos(int x, int y)
     map_camera::SetPosition(*this, ZoomOf(this), x, y);
 }
 
-void MapView::ScrollToWorldPoint(float x, float y, float unused, float seconds)
+void MapView::ScrollToWorldPoint(float x, float y, float /*unused*/, float seconds)
 {
     const TerrainView terrain(this);
     if (map_camera::ScrollTo(*this, ScreenOf(game::GetRenderer()), terrain.terrain, x, y, seconds, GameTime())) ClearLightBuffer();

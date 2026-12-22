@@ -30,7 +30,7 @@ using staff::StateKind;
 // for the wander search; both end in the flags of the cell, the second one wrapping the tile like the grid does.
 struct GameQueryEnv {
     int Rand() { return game::Rand(); }
-    uint32_t CellFlags(float x, float y, float z) { return GetGrid()->GetCellAtWorldPoint(x, y)->m_flags; }
+    uint32_t CellFlags(float x, float y, float /*z*/) { return GetGrid()->GetCellAtWorldPoint(x, y)->m_flags; }
     uint32_t TileFlags(float x, float y, float z)
     {
         const float point[3] = {x, y, z};

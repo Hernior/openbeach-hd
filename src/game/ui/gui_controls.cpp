@@ -111,7 +111,7 @@ void Track(Base* w, void*, int x, int y, int state)
 {
     w->TrackTooltip(x, y, state);
 }
-void ClickTooltip(Base* w, void*, int x, int y, int state)
+void ClickTooltip(Base* w, void*, int /*x*/, int /*y*/, int state)
 {
     w->HideTooltipOnClick(state);
 }

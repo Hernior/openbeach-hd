@@ -215,7 +215,7 @@ OBL_TEST_CASE("gui_control_constructors.scroll_bar_builds_arrows_thumb_and_track
     gui_controls::ConstructScrollBar(w, 99, 20, 5, 7, env);
     CheckRect(w, 10, 20, 24, 120);
     OBL_CHECK_EQ(w.m_type, 5);
-    OBL_CHECK_EQ(w.m_id, 7);
+    OBL_CHECK_EQ(w.m_id, 7u);
     OBL_CHECK_EQ(w.m_count, 20u);
     OBL_CHECK_EQ(w.m_visibleRows, 5u);
     OBL_CHECK_EQ(w.m_top, 15u); // clamped to count - rows

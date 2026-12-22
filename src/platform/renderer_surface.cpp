@@ -240,7 +240,7 @@ int CreateSurfaceImpl(Renderer* r, int width, int height, int /*flags*/)
     return Create(*r, width, height);
 }
 
-void AllocSurfaceImpl(Renderer* r, int width, int height, void* record, int flags)
+void AllocSurfaceImpl(Renderer* /*r*/, int width, int height, void* record, int /*flags*/)
 {
     Alloc(*static_cast<RendererSurface*>(record), width, height);
 }
@@ -256,9 +256,9 @@ bool ResizeSurfaceImpl(Renderer* r, int index, int width, int height)
 }
 
 // Plain heap surfaces are never lost.
-void EnsureSurfaceAllocatedImpl(Renderer* r, int index) {}
+void EnsureSurfaceAllocatedImpl(Renderer* /*r*/, int /*index*/) {}
 
-void RecoverUnavailableSurfacesImpl(Renderer* r) {}
+void RecoverUnavailableSurfacesImpl(Renderer* /*r*/) {}
 
 } // namespace
 

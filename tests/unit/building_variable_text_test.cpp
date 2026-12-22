@@ -147,7 +147,7 @@ OBL_TEST_CASE("building_text.money_rounding_signs_and_edges")
 OBL_TEST_CASE("building_text.power_and_title")
 {
     Fixture f;
-    f.building->m_PowerConsumption = -7;
+    f.building->m_PowerConsumption = static_cast<uint32_t>(-7);
     f.Text("BUILDING_POWER");
     OBL_CHECK(Text16(f.out) == u"7");
     f.building->m_OpenStatus = 1;
@@ -156,7 +156,7 @@ OBL_TEST_CASE("building_text.power_and_title")
     f.building->m_PowerConsumption = 12;
     f.Text("BUILDING_POWER");
     OBL_CHECK(Text16(f.out) == u"12");
-    f.building->m_PowerConsumption = -1;
+    f.building->m_PowerConsumption = static_cast<uint32_t>(-1);
     f.Text("BUILDING_POWER_TITLE");
     OBL_CHECK_EQ(f.env.lookedUp, "BI_POWER_OUTPUT");
     f.building->m_PowerConsumption = 0;

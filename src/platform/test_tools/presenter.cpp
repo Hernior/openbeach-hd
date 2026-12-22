@@ -695,7 +695,7 @@ bool ReadPresenterProbe(const std::string& name, double& out)
             const bool compactIcon = SendMessageW(hwnd, WM_GETICON, ICON_SMALL, 0) != 0;
             out = platform::GetSdlPresenterStats().icon && big && compactIcon;
         } else if (name == "window-proc-sdl") // SDL's class procedure, not subclassed
-            out = GetWindowLongPtrW(hwnd, GWLP_WNDPROC) == GetClassLongPtrW(hwnd, GCLP_WNDPROC);
+            out = static_cast<ULONG_PTR>(GetWindowLongPtrW(hwnd, GWLP_WNDPROC)) == GetClassLongPtrW(hwnd, GCLP_WNDPROC);
         else if (name == "flag-global-windowed")
             out = game::GetWindowedMode();
         else if (name == "flag-renderer-windowed")

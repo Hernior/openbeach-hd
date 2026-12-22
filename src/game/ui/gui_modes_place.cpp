@@ -583,14 +583,14 @@ template<class T> void EnterCounted(T* mode)
 } // namespace
 
 namespace {
-template<bool BuildingMode> bool HandleWheel(Base* mode, int x, int y, int delta)
+template<bool BuildingMode> bool HandleWheel(Base* mode, int /*x*/, int /*y*/, int delta)
 {
     g_counter.Count();
     auto* sprite = BuildingMode ? static_cast<Building*>(mode)->m_preview : static_cast<Scenery*>(mode)->m_preview;
     return Wheel(sprite, delta, BuildingMode);
 }
 
-template<class T> bool HandleTileMouse(T* mode, int x, int y, int left, int right)
+template<class T> bool HandleTileMouse(T* mode, int x, int y, int left, int /*right*/)
 {
     g_counter.Count();
     return TileMouse(mode, x, y, left);
@@ -828,8 +828,8 @@ void DriveClickAim(int arg)
     plan.scenery = world->m_sceneryCostToday;
     plan.construct = world->m_constructCostToday;
     plan.built = world->m_buildingsConstructed;
-    plan.buildings = game::GetObjectManager()->m_buildings.size();
-    plan.others = game::GetObjectManager()->m_others.size();
+    plan.buildings = static_cast<uint32_t>(game::GetObjectManager()->m_buildings.size());
+    plan.others = static_cast<uint32_t>(game::GetObjectManager()->m_others.size());
     if (mode == 1) {
         auto* scenery = static_cast<Scenery*>(view.base);
         uint32_t pair[2]{plan.tile.x, plan.tile.y};
@@ -1121,7 +1121,7 @@ void GuiModePlaceScenery::Update(float dt)
     gui::SceneryUpdate(this, dt);
 }
 
-bool GuiModePlaceScenery::OnMouse(int x, int y, int left, int right)
+bool GuiModePlaceScenery::OnMouse(int x, int y, int left, int /*right*/)
 {
     gui::g_counter.Count();
     return gui::SceneryMouse(this, x, y, left);

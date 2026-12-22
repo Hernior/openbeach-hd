@@ -443,9 +443,9 @@ ScriptData QuerySharks()
         const auto& bounds = shark.m_SwimCircleRect;
         if (const map::Grid* grid = game::GetGrid()) {
             const grid_math::TileXY leftTop =
-                    grid_math::WorldPointToTile(grid->m_tileSize, grid->m_width, grid->m_height, bounds[0], bounds[1]);
+                    grid_math::WorldPointToTile(grid->m_tileSize, grid->m_width, grid->m_height, static_cast<float>(bounds[0]), static_cast<float>(bounds[1]));
             const grid_math::TileXY rightBottom =
-                    grid_math::WorldPointToTile(grid->m_tileSize, grid->m_width, grid->m_height, bounds[2], bounds[3]);
+                    grid_math::WorldPointToTile(grid->m_tileSize, grid->m_width, grid->m_height, static_cast<float>(bounds[2]), static_cast<float>(bounds[3]));
             D area = D::Map();
             area.Set("left", D::Number(leftTop.x)).Set("top", D::Number(leftTop.y));
             area.Set("right", D::Number(rightBottom.x)).Set("bottom", D::Number(rightBottom.y));

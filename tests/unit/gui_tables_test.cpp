@@ -153,9 +153,9 @@ struct FakeEnv {
         return names[index];
     }
     static std::string Rect(int32_t a, int32_t b, int32_t c, int32_t d) { return Num(a) + "," + Num(b) + "," + Num(c) + "," + Num(d); }
-    obl::ui::GuiButtonData* ConstructButton(void* memory, int32_t x0, int32_t y0, int32_t x1, int32_t y1, const char* image)
+    obl::ui::GuiButtonData* ConstructButton(void* memory, int32_t x0, int32_t y0, int32_t x1, int32_t y1, const char* spriteName)
     {
-        log.push_back("button:" + Rect(x0, y0, x1, y1) + ":" + image);
+        log.push_back("button:" + Rect(x0, y0, x1, y1) + ":" + spriteName);
         auto* b = static_cast<obl::ui::GuiButtonData*>(memory);
         b->m_id = nextId++;
         return b;

@@ -27,7 +27,7 @@ public:
 
     void LoadBlockPair(int x, int y) { (m_view).LoadBlockPair(static_cast<uint32_t>(x), static_cast<uint32_t>(y)); }
     void RebuildPathTiles(Rect& rect) { game::GetPathTiles()->RebuildRect(rect); }
-    uint32_t NumBuildings() { return game::GetObjectManager()->m_buildings.size(); }
+    uint32_t NumBuildings() { return static_cast<uint32_t>(game::GetObjectManager()->m_buildings.size()); }
     object::Building* Building(uint32_t i) { return static_cast<object::Building*>(game::GetObjectManager()->m_buildings[i]); }
     const Rect* BuildingRect(object::Building& building) { return static_cast<const Rect*>(building.UpdateScreenRect()); }
     bool Intersect(const Rect& a, const Rect& b, Rect& out) { return renderer_ops::IntersectRects(a, b, out); }
