@@ -1,3 +1,4 @@
+#include "core/hd_timing.h"
 // SDL3 presentation of the windowed renderer.
 //
 // The renderer's Present (ui::renderer::Present) hands the 16 bpp back buffer (system memory, top row first, RGB555) to PresentBackBuffer after the
@@ -425,20 +426,27 @@ void FitBrowserCanvas(int width, int height, bool hasBackdrop)
 
 void DrawFrameTiming(const SDL_FRect& dst)
 {
+    const auto times = hd_timing::current;
+    hd_timing::current = {};
     if (!config::Get().showFps || !game::GetWorld() || dst.w < 320 || dst.h < 80) return;
     const auto sample = g_frameMeter.Update(static_cast<double>(SDL_GetTicksNS()) / 1000000000.0, frame_meter::CpuRenderMs());
     char text[96]{};
     std::snprintf(text, sizeof(text), "%.0f FPS | %.1f ms frame | %.1f ms CPU", sample.fps, sample.frameMs, sample.renderMs);
     const float scale = dst.w >= 1200 ? 2.0f : 1.0f;
-    const float w = static_cast<float>(std::strlen(text)) * 8.0f + 12.0f;
+    char stages[128]{};
+    std::snprintf(stages, sizeof(stages), "Scene %.1f  Water %.1f  Tone %.1f  Zoom %.1f ms",
+            times.scene, times.water, times.tone, times.zoom);
+    const bool detail = dst.w >= 520;
+    const float w = static_cast<float>(std::max(std::strlen(text), detail ? std::strlen(stages) : size_t{0})) * 8.0f + 12.0f;
     const float x = (dst.x + (dst.w - w * scale) * 0.5f) / scale;
     const float y = dst.y / scale + 6.0f;
     if (!SDL_SetRenderScale(g_renderer, scale, scale)) return;
-    const SDL_FRect background{x, y, w, 18.0f};
+    const SDL_FRect background{x, y, w, detail ? 30.0f : 18.0f};
     SDL_SetRenderDrawColor(g_renderer, 12, 22, 31, 255);
     SDL_RenderFillRect(g_renderer, &background);
     SDL_SetRenderDrawColor(g_renderer, 240, 250, 255, 255);
     SDL_RenderDebugText(g_renderer, x + 6.0f, y + 5.0f, text);
+    if (detail) SDL_RenderDebugText(g_renderer, x + 6.0f, y + 17.0f, stages);
     SDL_SetRenderScale(g_renderer, 1.0f, 1.0f);
 }
 

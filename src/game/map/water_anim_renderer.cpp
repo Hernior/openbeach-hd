@@ -1,3 +1,4 @@
+#include "core/hd_timing.h"
 #include "game/map/water_anim.h"
 
 #include "core/call_counter.h"
@@ -135,6 +136,7 @@ void ui::renderer::SetSeaEffects(void* target, uint32_t enabled)
 
 void ui::renderer::DrawWaterBlock(void* target, int column, int row, int* pos, uint32_t* rect, void* image, int, int, int useMask)
 {
+    hd_timing::Timer waterTimer(hd_timing::current.water, config::Get().showFps);
     g_drawCalls.Count();
     auto* view = static_cast<Renderer*>(target);
     const auto plan = PlanBlock(view, column, row, pos, rect, static_cast<RendererImage*>(image), useMask);

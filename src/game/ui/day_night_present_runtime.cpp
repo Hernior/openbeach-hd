@@ -1,3 +1,4 @@
+#include "core/hd_timing.h"
 #include "game/ui/renderer_api.h"
 #include "game/ui/bar_layout.h"
 #include "game/ui/day_night_present_runtime.h"
@@ -96,8 +97,12 @@ void Present(Renderer* renderer)
     renderer->m_activeSurface = 0;
     if (auto* bits = obl::ui::renderer::GetBackBufferBits(renderer)) {
         const auto* surface = CurrentSurface(renderer);
-        day_night::Present(plan.variant, plan.frame, reinterpret_cast<uint8_t*>(bits), SurfacePitch(surface));
+        {
+            hd_timing::Timer toneTimer(hd_timing::current.tone, config::Get().showFps);
+            day_night::Present(plan.variant, plan.frame, reinterpret_cast<uint8_t*>(bits), SurfacePitch(surface));
+        }
         if (zoom_levels::Intermediate(renderer->m_zoomLevel)) {
+            hd_timing::Timer zoomTimer(hd_timing::current.zoom, config::Get().showFps);
             const int width = renderer->m_width, height = renderer->m_height - plan.frame.bottomTrim;
             const int percent = zoom_levels::Percent(renderer->m_zoomLevel);
             const int sw = zoom_levels::Span(width, renderer->m_zoomLevel), sh = zoom_levels::Span(height, renderer->m_zoomLevel);
@@ -114,9 +119,11 @@ void Present(Renderer* renderer)
                     zoom_filter::ScaleFractional<false>(native.data(), sw, bits, pitch, width, height, percent, adaptive);
             }
         }
-        if (config::Get().sceneFilter && plan.frame.zoomFilter == zoom_filter::Mode::Adaptive)
+        if (config::Get().sceneFilter && plan.frame.zoomFilter == zoom_filter::Mode::Adaptive) {
+            hd_timing::Timer sceneTimer(hd_timing::current.scene, config::Get().showFps);
             scene_filter::Apply(bits, renderer->m_width, renderer->m_height - plan.frame.bottomTrim,
                     static_cast<int>(SurfacePitch(surface) / sizeof(uint16_t)), plan.frame.rgb555);
+        }
         renderer->m_surfaceLocked = 0;
     }
     if (day_night::ClearsLightBuffer(plan.variant, plan.frame.doubled)) ClearLightBuffer(renderer);
