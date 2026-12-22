@@ -40,6 +40,8 @@ void Load(const Text16& gameDirectory, bool createDefaults)
     g_settings.windowed = ReadBool(path, "Display", "Windowed", g_settings.windowed);
     g_settings.confineMouse = ReadBool(path, "Display", "ConfineMouse", g_settings.confineMouse);
     g_settings.maxFps = ini::ReadInt(path, "Display", "MaxFps", g_settings.maxFps);
+    g_settings.showFps = !os::HasEnv("OBL_SCRIPT") && ReadBool(path, "Display", "ShowFps", false);
+    if (const auto value = os::GetEnv("OBL_SHOW_FPS")) g_settings.showFps = *value == "1";
     g_settings.vsync = ReadBool(path, "Display", "VSync", false);
     g_settings.profile = ReadBool(path, "Debug", "Profile", false);
     g_settings.profileHitchMs = ini::ReadInt(path, "Debug", "ProfileHitchMs", 0);

@@ -50,6 +50,8 @@ std::string MakeDefaultFile()
                        "ZoomFilter=adaptive\r\n"
                        "HdFonts=1\r\n"
                        "SceneFilter=1\r\n"
+                       "; show actual frame rate and CPU render time in gameplay\r\n"
+                       "ShowFps=0\r\n"
                        "; frame rate cap, -1 = match the display refresh rate, 0 = no frame cap\r\n"
                        "MaxFps=";
     text += std::to_string(config::kDefaultMaxFps);
@@ -165,6 +167,7 @@ const std::vector<EngineSetting>& EngineSettings()
                      {"150", "150%"}, {"175", "175%"}, {"200", "200%"}, {"250", "250%"}}, "inherit"), "Display"},
             {Toggle("HdFonts", true), "Display"},
             {Toggle("SceneFilter", true), "Display"},
+            {Toggle("ShowFps", false), "Display"},
     };
     return settings;
 }
@@ -203,6 +206,7 @@ std::string Get(const Values& v, Setting setting)
     case MenuScale: return v.menuScale < 0 ? "inherit" : config::HudScaleName(v.menuScale);
     case HdFonts: return v.hdFonts ? "1" : "0";
     case SceneFilter: return v.sceneFilter ? "1" : "0";
+    case ShowFps: return v.showFps ? "1" : "0";
     default: return v.showAtStart ? "1" : "0";
     }
 }
@@ -227,6 +231,7 @@ void Set(Values& v, Setting setting, std::string_view canonical)
     case MenuScale: v.menuScale = text == "inherit" ? -1 : config::ParseHudScale(text).value_or(v.menuScale); break;
     case HdFonts: if (canonicalValue) v.hdFonts = on; break;
     case SceneFilter: if (canonicalValue) v.sceneFilter = on; break;
+    case ShowFps: if (canonicalValue) v.showFps = on; break;
     default: v.showAtStart = on; break;
     }
 }
@@ -280,6 +285,7 @@ Values Load(const fs::path& gameDir, const fs::path& pack)
     values.menuScale = menu == "inherit" ? -1 : config::ParseHudScale(menu).value_or(-1);
     values.hdFonts = ReadBool(file, "Display", "HdFonts", true);
     values.sceneFilter = ReadBool(file, "Display", "SceneFilter", true);
+    values.showFps = ReadBool(file, "Display", "ShowFps", false);
     values.wheelZoom = config::ParseWheelZoomMode(ini::ReadString(file, "Display", "WheelZoom", "1", 64))
                                .value_or(config::WheelZoomMode::Normal);
     values.zoomFilter =
@@ -323,6 +329,7 @@ bool Save(const fs::path& gameDir, const Values& before, const Values& after)
     if (after.menuScale != before.menuScale) put(file, "Display", "MenuScale", Get(after, MenuScale));
     if (after.hdFonts != before.hdFonts) put(file, "Display", "HdFonts", flag(after.hdFonts));
     if (after.sceneFilter != before.sceneFilter) put(file, "Display", "SceneFilter", flag(after.sceneFilter));
+    if (after.showFps != before.showFps) put(file, "Display", "ShowFps", flag(after.showFps));
     if (after.wheelZoom != before.wheelZoom) put(file, "Display", "WheelZoom", Get(after, WheelZoom));
     if (after.zoomFilter != before.zoomFilter) put(file, "Display", "ZoomFilter", Get(after, ZoomFilter));
     if (after.maxFps != before.maxFps) put(file, "Display", "MaxFps", std::to_string(after.maxFps));

@@ -93,6 +93,7 @@ struct Settings {
     bool confineMouse = true; // [Display] ConfineMouse
     bool playIntroMovie = true; // [Intro] PlayMovie
     int maxFps = kDefaultMaxFps; // [Display] MaxFps (0 = unlimited, -1 = match display)
+    bool showFps = false; // [Display] ShowFps: optional on-screen timing diagnostics
     bool vsync = false; // [Display] VSync
     double scale = 1.0; // [Display] Scale (1..4, window size only)
     zoom_filter::Mode zoomFilter = zoom_filter::Mode::Adaptive; // [Display] ZoomFilter: enlarged world and fractional UI filter

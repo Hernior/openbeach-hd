@@ -24,6 +24,7 @@
 #endif
 #include "core/log.h"
 #include "core/frame_profiler.h"
+#include "core/frame_meter.h"
 #include "core/platform_main.h"
 #include "openbeach_icon.gen.h"
 
@@ -44,6 +45,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cstdio>
 #include <cstring>
 #include <vector>
 
@@ -53,6 +55,7 @@ namespace {
 
 SdlPresenterStats g_stats;
 bool g_failed;
+frame_meter::Meter g_frameMeter;
 bool g_verifyRequested;
 bool g_created; // g_window is the game window SDL created; it outlives presenter failures
 bool g_attached; // the presenter's renderer is set up on g_window
@@ -179,6 +182,7 @@ void Shutdown()
     g_texture = nullptr;
     g_renderer = nullptr;
     g_attached = false;
+    g_frameMeter = {};
     g_stats.active = false;
 }
 
@@ -402,6 +406,25 @@ void FitBrowserCanvas(int width, int height, bool hasBackdrop)
 }
 #endif
 
+void DrawFrameTiming(const SDL_FRect& dst)
+{
+    if (!config::Get().showFps || !game::GetWorld() || dst.w < 320 || dst.h < 80) return;
+    const auto sample = g_frameMeter.Update(static_cast<double>(SDL_GetTicksNS()) / 1000000000.0, frame_meter::CpuRenderMs());
+    char text[96]{};
+    std::snprintf(text, sizeof(text), "%.0f FPS | %.1f ms frame | %.1f ms CPU", sample.fps, sample.frameMs, sample.renderMs);
+    const float scale = dst.w >= 1200 ? 2.0f : 1.0f;
+    const float w = static_cast<float>(std::strlen(text)) * 8.0f + 12.0f;
+    const float x = (dst.x + (dst.w - w * scale) * 0.5f) / scale;
+    const float y = dst.y / scale + 6.0f;
+    if (!SDL_SetRenderScale(g_renderer, scale, scale)) return;
+    const SDL_FRect background{x, y, w, 18.0f};
+    SDL_SetRenderDrawColor(g_renderer, 12, 22, 31, 255);
+    SDL_RenderFillRect(g_renderer, &background);
+    SDL_SetRenderDrawColor(g_renderer, 240, 250, 255, 255);
+    SDL_RenderDebugText(g_renderer, x + 6.0f, y + 5.0f, text);
+    SDL_SetRenderScale(g_renderer, 1.0f, 1.0f);
+}
+
 bool Present(const uint16_t* bits, int pitch, int width, int height, SDL_PixelFormat format)
 {
     if (!Attach() || !EnsureTexture(format, width, height)) return false;
@@ -436,6 +459,7 @@ bool Present(const uint16_t* bits, int pitch, int width, int height, SDL_PixelFo
         g_verifyRequested = false;
         Verify(bits, pitch, width, height, dst);
     }
+    DrawFrameTiming(dst);
     if (!SDL_RenderPresent(g_renderer)) return Fail("SDL_RenderPresent");
     if (g_synchronized) MarkSynchronizedPresent();
     ++g_stats.presents;

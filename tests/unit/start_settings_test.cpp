@@ -247,3 +247,17 @@ OBL_TEST_CASE("start settings: graphics presets and independent menu settings su
     OBL_CHECK(settings::ActivePreset(after) == settings::QualityPreset::Balanced);
     OBL_CHECK(after.menuScale == 200 && after.hudScale == 125);
 }
+
+OBL_TEST_CASE("start settings: optional FPS display survives save and preset changes")
+{
+    test::TempPath dir("obl-fps-settings");
+    const fs::path pack = MakePack(dir.path, "en", {"en"});
+    const auto before = settings::Load(dir.path, pack);
+    OBL_CHECK(!before.showFps);
+    auto after = before;
+    settings::Set(after, settings::ShowFps, "1");
+    settings::ApplyPreset(after, settings::QualityPreset::Performance);
+    OBL_CHECK(after.showFps);
+    OBL_REQUIRE(settings::Save(dir.path, before, after));
+    OBL_CHECK(settings::Load(dir.path, pack).showFps);
+}

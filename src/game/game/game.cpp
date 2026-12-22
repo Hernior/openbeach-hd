@@ -47,6 +47,7 @@
 #include "core/rect.h"
 #include "core/log.h"
 #include "core/frame_profiler.h"
+#include "core/frame_meter.h"
 #include "game/game/progress_file.h"
 #include "game/world/world_effects.h"
 #include "game/world/world_script_host.h"
@@ -677,6 +678,7 @@ void ReloadFrontEndNow(Game* game)
 
 void Render(Game* game)
 {
+    const auto renderStart = std::chrono::steady_clock::now();
     const auto changes = mods::dev::Poll();
     if (changes.music) platform::RefreshModPlaylist(audio::GetMusicPlayer());
     if (changes.gui || changes.texts) {
@@ -728,6 +730,8 @@ void Render(Game* game)
     // The mods' overlay over everything the game drew; nothing in the game reads it back.
     mods::DrawPresentationOverlay();
     ui::screen_backdrop::NoteRenderedFrame(CurrentStateIndex(*game) == static_cast<int>(GameStateId::WorldTest));
+    if (config::Get().showFps)
+        frame_meter::CpuRenderMs() = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - renderStart).count();
     ui::renderer::Present(renderer);
     // Only this present: the loading bar's presents are not captured.
     if (g_renderPresentObserver) g_renderPresentObserver(renderer);

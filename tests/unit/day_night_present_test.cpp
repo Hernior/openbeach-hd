@@ -3,6 +3,7 @@
 
 #include "game/ui/day_night_present.h"
 #include "core/scene_filter.h"
+#include "core/frame_meter.h"
 
 #include <array>
 #include <cstring>
@@ -313,9 +314,22 @@ OBL_TEST_CASE("zoom filter: cached horizontal transform follows resolution and z
             OBL_CHECK_EQ(samples.size(), static_cast<size_t>(width));
             for (int x = 0; x < width; ++x) {
                 OBL_CHECK_EQ(samples[x].first, x * 100 / percent);
-                OBL_CHECK_EQ(samples[x].next, std::min(x * 100 / percent + 1, sw - 1));
+                OBL_CHECK(samples[x].next == std::min(x * 100 / percent + 1, sw - 1));
                 OBL_CHECK_EQ(samples[x].weight, x * 100 % percent * 100 / percent);
             }
         }
     }
+}
+
+OBL_TEST_CASE("frame_meter.reports_intervals_and_cpu_render_time")
+{
+    obl::frame_meter::Meter meter;
+    meter.Update(10.0, 4.0);
+    for (int i = 1; i < 5; ++i) meter.Update(10.0 + i * 0.125, 4.0);
+    auto sample = meter.Update(10.625, 8.0);
+    OBL_CHECK_EQ(sample.fps, 8.0);
+    OBL_CHECK_EQ(sample.frameMs, 125.0);
+    OBL_CHECK_EQ(sample.renderMs, 4.0);
+    sample = meter.Update(14.0, 2.0);
+    OBL_CHECK_EQ(sample.fps, 0.0);
 }

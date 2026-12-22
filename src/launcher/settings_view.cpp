@@ -51,7 +51,7 @@ std::string ScaleName(double scale)
 constexpr settings::Setting kRowSetting[] = {settings::kSettingCount, settings::Windowed, settings::kSettingCount, settings::Scale,
         settings::kSettingCount, settings::PresentFilter, settings::HudScale, settings::MenuScale, settings::HdFonts, settings::SceneFilter,
         settings::WheelZoom, settings::ZoomFilter, settings::ConfineMouse, settings::MaxFps, settings::VSync, settings::PlayMovie,
-        settings::ShowAtStart};
+        settings::ShowAtStart, settings::ShowFps};
 static_assert(std::size(kRowSetting) == kRowCount);
 
 void SetColor(SDL_Renderer* renderer, Color color)
@@ -184,6 +184,7 @@ RowText Model::Text(int row) const
         if (v.maxFps == config::kMatchDisplayFps) return {t.frameCap, t.frameCapHint, t.matchDisplay, true};
         return {t.frameCap, t.frameCapHint, v.maxFps > 0 ? std::to_string(v.maxFps) + " fps" : std::string(t.unlimited), true};
     case VSync: return {"VSync", t.vsyncHint, onOff(v.vsync), true};
+    case FpsDisplay: return {"FPS", "FPS / CPU ms", onOff(v.showFps), true};
     case Movie: return {t.movie, t.movieHint, onOff(v.playMovie), true};
     default: return {t.show, t.showHint, onOff(v.showAtStart), true};
     }

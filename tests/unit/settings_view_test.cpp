@@ -226,3 +226,13 @@ OBL_TEST_CASE("settings view: presets are editable and HUD and menu scales are i
         OBL_CHECK(rect.y + rect.h < view::kHeight);
     }
 }
+
+OBL_TEST_CASE("settings view: FPS display is independently selectable")
+{
+    view::Model model(SixLanguages(0), {1920, 1080});
+    OBL_CHECK(!model.Values().showFps);
+    model.Change(view::FpsDisplay, 1);
+    OBL_CHECK(model.Values().showFps);
+    model.Change(view::FpsDisplay, 1);
+    OBL_CHECK(!model.Values().showFps);
+}

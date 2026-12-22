@@ -70,3 +70,10 @@ Wheel zoom between 100% and 200% eases through 5% presentation steps over about 
 uses a different sampling path. The pointer anchor is maintained while the camera remains within map bounds.
 Set `SmoothWheelZoom=0` in [Display] or `OBL_SMOOTH_WHEEL_ZOOM=0` to disable transitions. Scripted runs
 retain instant zoom by default. Verify wheel reversal, rapid notches, camera boundaries, placement and HUD clicks.
+
+## Optional frame timing
+
+Enable the FPS row in the launcher, set `ShowFps=1` under [Display] or launch with `OBL_SHOW_FPS=1` to display an in-game FPS and frame timing
+overlay. It updates twice per second and also shows measured CPU scene/GUI rendering time (before the SDL
+upload and presentation). It is not a GPU timer. The overlay is drawn after screenshot verification and does
+not change engine captures, hit testing or script output by default.
