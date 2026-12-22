@@ -380,3 +380,23 @@ OBL_TEST_CASE("zoom filter: fractional reconstruction is symmetric and rejects i
     OBL_CHECK(AdaptiveCell<true>(0, 0x7fff, 0x7fff, 0x7fff, 0, 0) == 0);
     OBL_CHECK(AdaptiveCell<true>(0x1234, 0x1234, 0x1234, 0x1234, 99, 99) == 0x1234);
 }
+
+OBL_TEST_CASE("scene detail: vector lanes and reused spans match scalar across halo changes")
+{
+    for (bool rgb555 : {true,false}) {
+        constexpr int pitch=75, height=9;
+        std::vector<uint16_t> pixels(pitch*height);
+        for (int i=0; i<pitch*height; ++i) pixels[i]=static_cast<uint16_t>(0x3400 + i%5 + (i%4)*32);
+        for (int width : {67,67,67,69,69,32,33,34,35}) {
+            pixels[pitch*4+33] ^= 0x20;
+            auto expected=pixels, out=pixels;
+            for (int y=1;y<height-1;++y) for (int x=1;x<width-1;++x) {
+                const auto* v=pixels.data()+y*pitch+x;
+                expected[y*pitch+x]=rgb555 ? scene_filter::Soften<true>(*v,v[-1],v[1],v[-pitch],v[pitch])
+                                           : scene_filter::Soften<false>(*v,v[-1],v[1],v[-pitch],v[pitch]);
+            }
+            scene_filter::Apply(out.data(),width,height,pitch,rgb555);
+            OBL_CHECK(out==expected);
+        }
+    }
+}
