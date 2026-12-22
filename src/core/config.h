@@ -102,6 +102,7 @@ struct Settings {
     bool extendedZoom = true; // presentation-only intermediate wheel levels
     int wheelZoomUnits = 120; // accumulated wheel units per zoom step
     int hudScale = 0; // [Display] HudScale: 0 = automatic, otherwise percentage
+    int menuScale = -1; // [Display] MenuScale: -1 = follow HUD preference, 0 = automatic
     PresentFilter presentFilter = PresentFilter::Automatic; // [Display] PresentFilter
     std::string mods; // [Mods] Active: comma separated mod ids in load order (docs/modding/reference/mods.md); OBL_MODS replaces it
     bool modDev = false; // [Mods] Dev: reload edited mods in a windowed game

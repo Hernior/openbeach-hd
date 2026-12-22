@@ -54,6 +54,19 @@ struct Texts {
     const char* keys; // the key help left of the buttons
     const char* quit;
     const char* play;
+    const char* preset;
+    const char* presetHint;
+    const char* presetPerformance;
+    const char* presetBalanced;
+    const char* presetQuality;
+    const char* presetCustom;
+    const char* menuScale;
+    const char* menuScaleHint;
+    const char* followHud;
+    const char* hdFonts;
+    const char* hdFontsHint;
+    const char* sceneFilter;
+    const char* sceneFilterHint;
 };
 
 // The texts for a game language index (start_settings::LanguageName order); English for any other index.

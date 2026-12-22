@@ -17,7 +17,7 @@ namespace settings = game::start_settings;
 constexpr float kChar = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
 constexpr float kHeaderHeight = 48;
 constexpr float kRowTop = 54;
-constexpr float kRowHeight = 24;
+constexpr float kRowHeight = 20;
 constexpr float kValueLeft = 236;
 constexpr float kValueRight = 412;
 constexpr float kButtonTop = kRowTop + static_cast<float>(kRowCount) * kRowHeight + 14;
@@ -49,8 +49,10 @@ std::string ScaleName(double scale)
 
 // The settings row of the engine setting it edits (docs/build/settings-window.md).
 constexpr settings::Setting kRowSetting[] = {settings::kSettingCount, settings::Windowed, settings::kSettingCount, settings::Scale,
-        settings::PresentFilter, settings::HudScale, settings::WheelZoom, settings::ZoomFilter, settings::ConfineMouse, settings::MaxFps,
-        settings::VSync, settings::PlayMovie, settings::ShowAtStart};
+        settings::kSettingCount, settings::PresentFilter, settings::HudScale, settings::MenuScale, settings::HdFonts, settings::SceneFilter,
+        settings::WheelZoom, settings::ZoomFilter, settings::ConfineMouse, settings::MaxFps, settings::VSync, settings::PlayMovie,
+        settings::ShowAtStart};
+static_assert(std::size(kRowSetting) == kRowCount);
 
 void SetColor(SDL_Renderer* renderer, Color color)
 {
@@ -138,6 +140,22 @@ RowText Model::Text(int row) const
         return {t.resolution, t.resolutionHint, value, m_resolutions.size() > 1};
     }
     case Size: return {t.size, t.sizeHint, ScaleName(v.scale), v.windowed};
+    case Preset: {
+        const char* value = t.presetCustom;
+        switch (settings::ActivePreset(v)) {
+        case settings::QualityPreset::Performance: value = t.presetPerformance; break;
+        case settings::QualityPreset::Balanced: value = t.presetBalanced; break;
+        case settings::QualityPreset::Quality: value = t.presetQuality; break;
+        default: break;
+        }
+        return {t.preset, t.presetHint, value, true};
+    }
+    case MenuSize: {
+        const std::string value = v.menuScale < 0 ? t.followHud : v.menuScale == 0 ? t.filterAuto : std::to_string(v.menuScale) + "%";
+        return {t.menuScale, t.menuScaleHint, value, true};
+    }
+    case OutlineFonts: return {t.hdFonts, t.hdFontsHint, onOff(v.hdFonts), true};
+    case SceneQuality: return {t.sceneFilter, t.sceneFilterHint, onOff(v.sceneFilter), true};
     case Filter: {
         const char* value = t.filterAuto;
         if (v.presentFilter == config::PresentFilter::Nearest) value = t.filterNearest;
@@ -188,6 +206,13 @@ void Model::Change(int row, int delta)
         m_values.resolution = m_resolutions[static_cast<size_t>(((at + delta) % count + count) % count)];
         return;
     }
+    if (row == Preset) {
+        int at = static_cast<int>(settings::ActivePreset(m_values));
+        if (at == static_cast<int>(settings::QualityPreset::Custom)) at = delta < 0 ? 0 : -1;
+        const int count = 3;
+        settings::ApplyPreset(m_values, static_cast<settings::QualityPreset>(((at + delta) % count + count) % count));
+        return;
+    }
     // The other rows step through their schema field: the options it offers, plus a value of the file it does not.
     const settings::Setting setting = kRowSetting[row];
     settings::Set(m_values, setting, settings_schema::Step(settings::EngineField(setting), settings::Get(m_values, setting), delta));
@@ -206,8 +231,8 @@ void Draw(SDL_Renderer* renderer, const Model& model, int focus)
         const RowText text = model.Text(row);
         const SDL_FRect rect = RowRect(row);
         if (row == focus) Fill(renderer, rect, kFocus);
-        Print(renderer, 20, rect.y + 3, text.label, kInk);
-        Print(renderer, 20, rect.y + 14, text.hint, kHint);
+        Print(renderer, 20, rect.y + 1, text.label, kInk);
+        Print(renderer, 20, rect.y + 11, text.hint, kHint);
         const SDL_FRect box = ValueBox(row);
         Fill(renderer, box, kBox);
         Frame(renderer, box, row == focus ? kSea : kBorder);
@@ -240,7 +265,7 @@ int HitTest(float x, float y)
 
 SDL_FRect ValueBox(int row)
 {
-    return {kValueLeft, kRowTop + row * kRowHeight + 4, kValueRight - kValueLeft, kRowHeight - 8};
+    return {kValueLeft, kRowTop + row * kRowHeight + 2, kValueRight - kValueLeft, kRowHeight - 4};
 }
 
 SDL_Texture* LayoutTexture(SDL_Renderer* renderer, float scale)

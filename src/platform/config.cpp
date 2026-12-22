@@ -89,6 +89,10 @@ void Load(const Text16& gameDirectory, bool createDefaults)
     const auto hudScale = ParseHudScale(hud);
     g_settings.hudScale = hudScale.value_or(0);
     if (!hudScale) OBL_LOG("config: invalid HudScale, using auto");
+    std::string menu = ini::ReadString(path, "Display", "MenuScale", "inherit", 64);
+    if (os::HasEnv("OBL_SCRIPT")) menu = "inherit";
+    if (const auto value = os::GetEnv("OBL_MENU_SCALE")) menu = *value;
+    g_settings.menuScale = menu == "inherit" ? -1 : ParseHudScale(menu).value_or(-1);
     std::string zoom = ini::ReadString(path, "Display", "ZoomFilter", "adaptive", 64);
     if (os::HasEnv("OBL_SCRIPT")) zoom = "legacy"; // keep existing image-reference runs stable
     if (const auto value = os::GetEnv("OBL_ZOOM_FILTER")) zoom = *value;

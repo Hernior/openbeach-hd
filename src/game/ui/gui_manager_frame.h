@@ -259,7 +259,7 @@ inline bar_layout::PanelGeometry RadarGeometry(const View& manager)
 {
     const auto& renderer = *manager.m_renderer;
     return bar_layout::Panel({manager.m_panelX0, manager.m_panelY0, manager.m_panelX1, manager.m_panelY1},
-            renderer.m_width, renderer.m_height, bar_layout::PreferredScale(renderer.m_height), false);
+            renderer.m_width, renderer.m_height, bar_layout::HudPreferredScale(renderer.m_height), false);
 }
 
 inline bool Contains(const bar_layout::PanelRect& rect, int x, int y)
@@ -336,7 +336,7 @@ template<class Env> void DispatchMouse(Env& env, View* manager, int x, int y, in
         manager->m_variableProvider = entry->m_provider;
         int dialogX = x, dialogY = y;
         // A title-bar drag uses physical mouse deltas; a moving transform must not feed back into its own position.
-        if (bar_layout::HudScale() != 100 && manager->m_renderer && !(dialog->m_dragging && left == 2))
+        if (manager->m_renderer && !(dialog->m_dragging && left == 2))
             DialogGeometry(*manager->m_renderer, *dialog).ToNative(dialogX, dialogY);
         taken = env.DialogMouse(dialog, dialogX, dialogY, left);
         if (taken) hit = node;
@@ -382,7 +382,7 @@ template<class Env> void UpdateMouse(Env& env, View* manager)
         if (first != manager->m_dialogs && first->m_entry->m_state == kActiveDialog) {
             manager->m_variableProvider = first->m_entry->m_provider;
             int dialogX = x, dialogY = y;
-            if (bar_layout::HudScale() != 100 && manager->m_renderer)
+            if (manager->m_renderer)
                 DialogGeometry(*manager->m_renderer, *first->m_entry->m_dialog).ToNative(dialogX, dialogY);
             taken = env.DialogWheel(first->m_entry->m_dialog, dialogX, dialogY, wheel);
         }

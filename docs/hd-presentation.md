@@ -6,6 +6,10 @@ Set `HdFonts=0` in the existing `[Display]` section of the engine INI file to op
 
 The automatic HUD now uses 175% at wide Full HD, leaving dialog sizing independent. At lower resolutions it still chooses a fit-safe scale; manual scale choices are unchanged. The scaled minimap camera outline uses a contrasting yellow and dark shadow. Tooltips follow the dialog scale.
 
+## Launcher controls
+
+The launcher exposes HD fonts, scene detail, and independent HUD and menu scales. MenuScale defaults to inherit, preserving existing HUD preferences; auto selects the screen-height-based menu scale, and manual percentages are independent. The minimap and goal panel follow the HUD preference. Graphics presets adjust only presentation filtering, world zoom filtering, HD fonts and scene detail: Performance uses nearest filtering and disables scene detail; Balanced uses adaptive filtering without scene detail; Quality enables both. Manual combinations are shown as Custom. Language, resolution, camera controls, frame pacing and scale are not overridden by a preset.
+
 ## Manual validation (Windows)
 
 - Compare the default outline text to `HdFonts=0` at 1920×1080 and 2560×1440.

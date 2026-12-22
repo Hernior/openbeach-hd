@@ -726,6 +726,7 @@ void GuiManager::Update(float dt)
 GuiManager* GuiManager::Construct()
 {
     bar_layout::HudScale() = config::Get().hudScale;
+    bar_layout::MenuScale() = config::Get().menuScale;
     gui::g_counter.Count();
     gui::GameEnv env;
     return gui_manager_frame::Construct(env, this);

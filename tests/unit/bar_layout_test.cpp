@@ -265,3 +265,23 @@ OBL_TEST_CASE("hd_text.fractional_sampling_is_symmetric_and_crops_at_native_edge
     OBL_CHECK(Crop(mask, 0, 0, 2, 1) == mask);
     OBL_CHECK(!Crop(mask, 2, 0, 1, 1));
 }
+
+OBL_TEST_CASE("bar_layout.menu_scale_can_differ_from_hud_scale")
+{
+    struct RestoreMenu {
+        int saved = bar::MenuScale();
+        ~RestoreMenu() { bar::MenuScale() = saved; }
+    } menu;
+    const Restore restore;
+    bar::HudScale() = 100;
+    bar::MenuScale() = 200;
+    OBL_CHECK(bar::Hud(1920, 1080).percent == 100);
+    OBL_CHECK(bar::PreferredScale(1080) == 200);
+    OBL_CHECK(bar::ProgressPanel({9, 880, 121, 964}, 1920, 1080).percent == 100);
+    bar::HudScale() = 175;
+    bar::MenuScale() = 100;
+    OBL_CHECK(bar::Hud(1920, 1080).percent == 175);
+    OBL_CHECK(bar::PreferredScale(1080) == 100);
+    bar::MenuScale() = -1;
+    OBL_CHECK(bar::PreferredScale(1080) == 175);
+}

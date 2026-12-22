@@ -51,6 +51,12 @@ inline int& HudScale()
     return percent;
 }
 
+inline int& MenuScale()
+{
+    static int percent = -1;
+    return percent;
+}
+
 struct HudGeometry {
     int width, height, nativeWidth, nativeHeight, scaledHeight, percent;
     int Top() const { return height - scaledHeight; }
@@ -59,19 +65,27 @@ struct HudGeometry {
     int SourceY(int y) const { return y * nativeHeight / scaledHeight; }
 };
 
-// The preferred UI scale is shared, but each component fits itself to the viewport.
-inline int PreferredScale(int height)
+inline int ResolveScale(int scale, int height)
 {
-    const int scale = HudScale();
     if (scale != 0) return scale;
     return height >= 2160 ? 250 : height >= 1440 ? 200 : height >= 1080 ? 150 : height >= 900 ? 125 : 100;
+}
+
+inline int HudPreferredScale(int height)
+{
+    return ResolveScale(HudScale(), height);
+}
+
+inline int PreferredScale(int height)
+{
+    return ResolveScale(MenuScale() < 0 ? HudScale() : MenuScale(), height);
 }
 
 inline HudGeometry Hud(int width, int height)
 {
     const int nativeHeight = width >= 800 ? 94 : 75;
     // A wide Full HD viewport has space for a larger HUD without reducing dialog or world space unnecessarily.
-    const int scale = HudScale() == 0 && width >= 1920 && height >= 1080 && height < 1440 ? 175 : PreferredScale(height);
+    const int scale = HudScale() == 0 && width >= 1920 && height >= 1080 && height < 1440 ? 175 : HudPreferredScale(height);
     // Preserve the wide legacy layout and avoid consuming more than a quarter of the viewport.
     for (int candidate : {250, 200, 175, 150, 125}) {
         if (candidate <= scale && width * 100 / candidate >= 800 && (nativeHeight * candidate + 99) / 100 <= height / 4)
@@ -180,7 +194,7 @@ inline PanelRect ProgressNativeRect(int x, int y, int width, int height)
 inline PanelGeometry ProgressPanel(PanelRect native, int width, int height)
 {
     const auto hud = Hud(width, height);
-    auto g = Panel(native, width, height, PreferredScale(height), false);
+    auto g = Panel(native, width, height, HudPreferredScale(height), false);
     if (g.percent > 100) {
         const int bottom = std::min(native.bottom, hud.Top());
         if (bottom > 0 && native.Height() > 0)

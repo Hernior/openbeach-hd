@@ -226,3 +226,24 @@ OBL_TEST_CASE("start settings: invalid UI scale falls back without changing the 
     OBL_REQUIRE(settings::Save(dir.path, settings::Load(dir.path, pack), after));
     OBL_CHECK_EQ(settings::Load(dir.path, pack).hudScale, 0);
 }
+
+OBL_TEST_CASE("start settings: graphics presets and independent menu settings survive save and reload")
+{
+    test::TempPath dir("obl-start-settings");
+    const fs::path pack = MakePack(dir.path, "en", {"en"});
+    const auto before = settings::Load(dir.path, pack);
+    auto after = before;
+    OBL_CHECK(settings::ActivePreset(after) == settings::QualityPreset::Quality);
+    settings::ApplyPreset(after, settings::QualityPreset::Performance);
+    OBL_CHECK(settings::ActivePreset(after) == settings::QualityPreset::Performance);
+    OBL_CHECK(after.hdFonts && !after.sceneFilter);
+    settings::Set(after, settings::MenuScale, "200");
+    settings::Set(after, settings::HudScale, "125");
+    settings::Set(after, settings::HdFonts, "0");
+    OBL_CHECK(settings::ActivePreset(after) == settings::QualityPreset::Custom);
+    OBL_REQUIRE(settings::Save(dir.path, before, after));
+    OBL_CHECK(settings::Load(dir.path, pack) == after);
+    settings::ApplyPreset(after, settings::QualityPreset::Balanced);
+    OBL_CHECK(settings::ActivePreset(after) == settings::QualityPreset::Balanced);
+    OBL_CHECK(after.menuScale == 200 && after.hudScale == 125);
+}

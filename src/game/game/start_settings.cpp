@@ -40,6 +40,8 @@ std::string MakeDefaultFile()
                        "PresentFilter=auto\r\n"
                        "; interface size: auto, 100, 125, 150, 175, 200 or 250 percent\r\n"
                        "HudScale=auto\r\n"
+                       "; menu size: inherit, auto, or an independent percentage\r\n"
+                       "MenuScale=inherit\r\n"
                        "; mouse wheel zoom: 0 off, 1 normal, 2 precise (two notches), 3 fast (half notch)\r\n"
                        "WheelZoom=1\r\n"
                        "; intermediate map wheel zoom: 1 enabled, 0 native steps only\r\n"
@@ -159,6 +161,10 @@ const std::vector<EngineSetting>& EngineSettings()
             {Toggle("VSync", false), "Display"},
             {Toggle("PlayMovie", true), "Intro"},
             {Toggle("ShowSettings", true), "Launcher"},
+            {Choice("MenuScale", {{"inherit", "Follow HUD"}, {"auto", "Automatic"}, {"100", "100%"}, {"125", "125%"},
+                     {"150", "150%"}, {"175", "175%"}, {"200", "200%"}, {"250", "250%"}}, "inherit"), "Display"},
+            {Toggle("HdFonts", true), "Display"},
+            {Toggle("SceneFilter", true), "Display"},
     };
     return settings;
 }
@@ -194,6 +200,9 @@ std::string Get(const Values& v, Setting setting)
     case MaxFps: return std::to_string(v.maxFps);
     case VSync: return v.vsync ? "1" : "0";
     case PlayMovie: return v.playMovie ? "1" : "0";
+    case MenuScale: return v.menuScale < 0 ? "inherit" : config::HudScaleName(v.menuScale);
+    case HdFonts: return v.hdFonts ? "1" : "0";
+    case SceneFilter: return v.sceneFilter ? "1" : "0";
     default: return v.showAtStart ? "1" : "0";
     }
 }
@@ -215,8 +224,30 @@ void Set(Values& v, Setting setting, std::string_view canonical)
     case MaxFps: v.maxFps = std::atoi(text.c_str()); break;
     case VSync: v.vsync = on; break;
     case PlayMovie: v.playMovie = on; break;
+    case MenuScale: v.menuScale = text == "inherit" ? -1 : config::ParseHudScale(text).value_or(v.menuScale); break;
+    case HdFonts: if (canonicalValue) v.hdFonts = on; break;
+    case SceneFilter: if (canonicalValue) v.sceneFilter = on; break;
     default: v.showAtStart = on; break;
     }
+}
+
+QualityPreset ActivePreset(const Values& v)
+{
+    if (!v.hdFonts) return QualityPreset::Custom;
+    if (v.presentFilter == config::PresentFilter::Nearest && v.zoomFilter == zoom_filter::Mode::Nearest && !v.sceneFilter)
+        return QualityPreset::Performance;
+    if (v.presentFilter == config::PresentFilter::Automatic && v.zoomFilter == zoom_filter::Mode::Adaptive)
+        return v.sceneFilter ? QualityPreset::Quality : QualityPreset::Balanced;
+    return QualityPreset::Custom;
+}
+
+void ApplyPreset(Values& v, QualityPreset preset)
+{
+    if (preset == QualityPreset::Custom) return;
+    v.hdFonts = true;
+    v.sceneFilter = preset == QualityPreset::Quality;
+    v.presentFilter = preset == QualityPreset::Performance ? config::PresentFilter::Nearest : config::PresentFilter::Automatic;
+    v.zoomFilter = preset == QualityPreset::Performance ? zoom_filter::Mode::Nearest : zoom_filter::Mode::Adaptive;
 }
 
 bool CreateDefaultFile(const fs::path& path)
@@ -245,6 +276,10 @@ Values Load(const fs::path& gameDir, const fs::path& pack)
     const auto filter = config::ParsePresentFilter(ini::ReadString(file, "Display", "PresentFilter", "auto", 64));
     values.presentFilter = filter.value_or(config::PresentFilter::Automatic);
     values.hudScale = config::ParseHudScale(ini::ReadString(file, "Display", "HudScale", "auto", 64)).value_or(0);
+    const auto menu = ini::ReadString(file, "Display", "MenuScale", "inherit", 64);
+    values.menuScale = menu == "inherit" ? -1 : config::ParseHudScale(menu).value_or(-1);
+    values.hdFonts = ReadBool(file, "Display", "HdFonts", true);
+    values.sceneFilter = ReadBool(file, "Display", "SceneFilter", true);
     values.wheelZoom = config::ParseWheelZoomMode(ini::ReadString(file, "Display", "WheelZoom", "1", 64))
                                .value_or(config::WheelZoomMode::Normal);
     values.zoomFilter =
@@ -274,7 +309,8 @@ bool Save(const fs::path& gameDir, const Values& before, const Values& after)
     };
     const auto flag = [](bool value) { return std::string(value ? "1" : "0"); };
     if (after.windowed != before.windowed || after.scale != before.scale || after.presentFilter != before.presentFilter ||
-            after.hudScale != before.hudScale || after.wheelZoom != before.wheelZoom || after.zoomFilter != before.zoomFilter ||
+            after.hudScale != before.hudScale || after.menuScale != before.menuScale || after.hdFonts != before.hdFonts ||
+            after.sceneFilter != before.sceneFilter || after.wheelZoom != before.wheelZoom || after.zoomFilter != before.zoomFilter ||
             after.confineMouse != before.confineMouse || after.maxFps != before.maxFps ||
             after.vsync != before.vsync || after.playMovie != before.playMovie || after.showAtStart != before.showAtStart)
         written &= CreateDefaultFile(file);
@@ -284,6 +320,9 @@ bool Save(const fs::path& gameDir, const Values& before, const Values& after)
     if (after.presentFilter != before.presentFilter)
         put(file, "Display", "PresentFilter", config::PresentFilterName(after.presentFilter));
     if (after.hudScale != before.hudScale) put(file, "Display", "HudScale", config::HudScaleName(after.hudScale));
+    if (after.menuScale != before.menuScale) put(file, "Display", "MenuScale", Get(after, MenuScale));
+    if (after.hdFonts != before.hdFonts) put(file, "Display", "HdFonts", flag(after.hdFonts));
+    if (after.sceneFilter != before.sceneFilter) put(file, "Display", "SceneFilter", flag(after.sceneFilter));
     if (after.wheelZoom != before.wheelZoom) put(file, "Display", "WheelZoom", Get(after, WheelZoom));
     if (after.zoomFilter != before.zoomFilter) put(file, "Display", "ZoomFilter", Get(after, ZoomFilter));
     if (after.maxFps != before.maxFps) put(file, "Display", "MaxFps", std::to_string(after.maxFps));

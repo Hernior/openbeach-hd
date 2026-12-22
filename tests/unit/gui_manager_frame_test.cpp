@@ -935,3 +935,33 @@ OBL_TEST_CASE("Progress panel uses its scaled rectangle and ignores hidden goal 
     OBL_CHECK(f.view->m_progressHovered == 1 && env.calls.size() == 6);
     OBL_CHECK((env.calls[4] == std::array<int, 3>{120, 900, 1}));
 }
+
+OBL_TEST_CASE("UpdateMouse maps independently enlarged dialogs with native-size HUD")
+{
+    struct RestoreScale {
+        int hud = obl::bar_layout::HudScale(), menu = obl::bar_layout::MenuScale();
+        ~RestoreScale()
+        {
+            obl::bar_layout::HudScale() = hud;
+            obl::bar_layout::MenuScale() = menu;
+        }
+    } restore;
+    obl::bar_layout::HudScale() = 100;
+    obl::bar_layout::MenuScale() = 200;
+    Fixture f;
+    f.render->m_width = 1920;
+    f.render->m_height = 1080;
+    f.Add(0, 1, false);
+    f.D(0)->m_x0 = 800;
+    f.D(0)->m_y0 = 400;
+    f.D(0)->m_x1 = 1200;
+    f.D(0)->m_y1 = 600;
+    const auto g = DialogGeometry(*f.render, *f.D(0));
+    Env env{f};
+    env.x = g.ScreenX(900);
+    env.y = g.ScreenY(420);
+    env.wheel = 1;
+    UpdateMouse(env, f.view);
+    OBL_CHECK(env.dialogX == 900 && env.dialogY == 420);
+    OBL_CHECK(env.wheelX == 900 && env.wheelY == 420);
+}

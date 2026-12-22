@@ -207,3 +207,22 @@ OBL_TEST_CASE("settings view: camera controls and zoom quality are separate")
     OBL_CHECK_EQ(model.Text(view::ZoomQuality).value, std::string("Crisp"));
     OBL_CHECK_EQ(model.Values().hudScale, 0);
 }
+
+OBL_TEST_CASE("settings view: presets are editable and HUD and menu scales are independent")
+{
+    view::Model model(SixLanguages(0), {1920, 1080});
+    OBL_CHECK_EQ(model.Text(view::Preset).value, std::string("Quality"));
+    model.Change(view::Preset, 1);
+    OBL_CHECK_EQ(model.Text(view::Preset).value, std::string("Performance"));
+    OBL_CHECK(!model.Values().sceneFilter && model.Values().hdFonts);
+    model.Change(view::MenuSize, 2);
+    OBL_CHECK(model.Values().menuScale == 100 && model.Values().hudScale == 0);
+    model.Change(view::OutlineFonts, 1);
+    OBL_CHECK(!model.Values().hdFonts);
+    OBL_CHECK_EQ(model.Text(view::Preset).value, std::string("Custom"));
+    for (int row = 0; row < view::kRowCount; ++row) {
+        const auto rect = view::ValueBox(row);
+        OBL_CHECK(view::HitTest(rect.x + rect.w / 2, rect.y + rect.h / 2) == row);
+        OBL_CHECK(rect.y + rect.h < view::kHeight);
+    }
+}
